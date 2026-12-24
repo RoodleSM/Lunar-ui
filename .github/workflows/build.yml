@@ -1,0 +1,99 @@
+name: Build APK
+
+# App Flutter + motor GeForce NOW em Kotlin (WebRTC).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'tool/apply_android.py') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Gerar o projeto Android e aplicar o motor GFN
+        run: |
+          flutter create --org com.ryzen --project-name ryzengx --platforms android .
+          python3 tool/apply_android.py
+          flutter pub get
+
+      - name: Mais tentativas do Gradle nos downloads (erro 429 do Maven Central)
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          systemProp.org.gradle.internal.repository.max.tentatives=6
+          systemProp.org.gradle.internal.repository.initial.backoff=3000
+          EOF
+
+      - name: Compilar (release)
+        run: |
+          # O Maven Central às vezes responde 429 (muitas requisições) para os servidores do GitHub.
+          # Se isso acontecer, as próximas tentativas baixam de um espelho: primeiro o do Google,
+          # depois o da Aliyun, e por fim volta ao Maven Central.
+          mkdir -p ~/.gradle/init.d
+          rm -f ~/.gradle/init.d/mirror.gradle
+          use_mirror() {
+            cat > ~/.gradle/init.d/mirror.gradle <<EOF
+          def fixRepo = { r ->
+            if (r instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
+                r.url.toString().contains('repo.maven.apache.org')) {
+              r.url = uri('$1')
+            }
+          }
+          beforeSettings { s ->
+            s.pluginManagement.repositories.all(fixRepo)
+            s.dependencyResolutionManagement.repositories.all(fixRepo)
+          }
+          allprojects {
+            buildscript.repositories.all(fixRepo)
+            repositories.all(fixRepo)
+          }
+          EOF
+          }
+          for i in 1 2 3 4; do
+            flutter build apk --release --build-number=${{ github.run_number }} && exit 0
+            echo "Tentativa $i falhou, aguardando para tentar de novo..."
+            case $i in
+              1) use_mirror "https://maven-central.storage-download.googleapis.com/maven2/" ;;
+              2) use_mirror "https://maven.aliyun.com/repository/central" ;;
+              3) rm -f ~/.gradle/init.d/mirror.gradle ;;
+            esac
+            sleep $((i * 40))
+          done
+          exit 1
+
+      - name: Publicar APK na Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Roodle Gaming build ${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Roodle-Gaming-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1

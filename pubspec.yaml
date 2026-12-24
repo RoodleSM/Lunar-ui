@@ -1,0 +1,22 @@
+name: ryzengx
+description: "Roodle Gaming - launcher de jogos na nuvem (GeForce NOW, interface horizontal azul escuro)"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  wakelock_plus: ^1.2.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/img/home_wallpaper.jpg
+    - assets/img/bg_blur.jpg
+    - assets/img/title.png
+    - assets/img/logo.png
+    - assets/img/fortnite.jpg

@@ -1,0 +1,444 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'data/catalog.dart';
+import 'gfn/gfn.dart';
+import 'models.dart';
+
+const kChips = ['Todos', 'Favoritos'];
+
+/// Texto sem acentos de marca e pontuação, para comparar títulos de jogos.
+String _normTitle(String t) =>
+    t.toLowerCase().replaceAll(RegExp(r'[™®©]'), '').replaceAll(RegExp(r'[^a-z0-9]+'), '');
+
+int _cl(int v, int max) => v < 0 ? 0 : (v > max ? max : v);
+
+const kResolutions = ['720p', '1080p'];
+const kFpsOptions = [30, 60];
+const kBitrates = [10, 20, 30, 50]; // Mbps
+const kCodecs = ['H264', 'H265', 'AV1'];
+
+class AppState extends ChangeNotifier {
+  late SharedPreferences _p;
+
+  int landscapeMode = 0; // 0 automático, 1 esquerda, 2 direita
+  double mouseSens = 6.0; // multiplicador do mouse (1 a 30); 6 = 100%
+  // Imagem
+  int sharp = 2; // 0 desligada, 1 leve, 2 média, 3 forte (nitidez adaptativa, estilo FSR/CAS)
+  bool fill = false; // preencher a tela (corta as bordas)
+  // Qualidade do stream
+  int resolution = 1; // índice de kResolutions
+  int fps = 60;
+  int bitrate = 30; // Mbps
+  String codec = 'H264';
+  String region = 'auto'; // 'auto' = melhor ping e menor fila; ou o id da zona (ex.: NP-AMS-04)
+  // Controles
+  bool vpad = true; // controle virtual na tela
+  bool touchMouse = true; // toque como mouse
+  Map<String, List<double>> padLayout = {}; // HUD: botão -> [dx, dy, escala] (editor do controle)
+  Set<String> tipsSeen = {}; // cartões de ajuda que já apareceram
+
+  // Conta NVIDIA
+  bool loggedIn = false;
+  String userName = '';
+
+  int tab = 0; // 0 Início, 1 Biblioteca, 2 Loja, 3 Configurações
+  int chip = 0;
+  String query = '';
+
+  Set<String> favs = {};
+  Map<String, int> played = {};
+  List<CloudItem> all = []; // biblioteca da conta (Steam/Epic)
+  List<CloudItem> freeGames = []; // Loja: jogos gratuitos do GeForce NOW
+  List<CloudItem> catalog = []; // Loja > Todos: catálogo completo do GeForce NOW (inclui os pagos)
+  bool storeAll = false; // Loja: false = só gratuitos, true = todos os jogos
+  bool catalogAllLoading = false;
+  bool catalogLoading = false;
+  bool freeLoading = false;
+  String? libraryError; // motivo de a biblioteca não ter carregado (aparece na tela vazia)
+
+  static const _placeholder = CloudItem('Roodle Gaming', '', '0');
+
+  /// Tudo o que o app conhece: biblioteca da conta + jogos gratuitos da Loja (sem repetir).
+  List<CloudItem> get _pool {
+    final seen = <String>{};
+    return [
+      for (final g in [...all, ...freeGames, ...catalog])
+        if (seen.add(g.id)) g
+    ];
+  }
+
+  /// Jogo em "Destaque da Semana" (Fortnite se existir; senão o primeiro).
+  CloudItem get highlight {
+    final pool = _pool;
+    if (pool.isEmpty) return _placeholder;
+    return pool.firstWhere((g) => g.title.toLowerCase() == 'fortnite', orElse: () => pool.first);
+  }
+
+  /// Botão do meio da barra: o último jogo aberto; sem histórico, o destaque.
+  CloudItem get quickPlay {
+    CloudItem? best;
+    var t = 0;
+    for (final g in _pool) {
+      final v = played[g.title] ?? 0;
+      if (v > t) {
+        t = v;
+        best = g;
+      }
+    }
+    return best ?? highlight;
+  }
+
+  Future<void> load() async {
+    _p = await SharedPreferences.getInstance();
+    landscapeMode = _cl(_p.getInt('landscapeMode') ?? 0, 2);
+    loggedIn = _p.getBool('gfn_loggedIn') ?? false;
+    userName = _p.getString('gfn_user') ?? '';
+    final ms = _p.getDouble('mouseSens2') ?? 6.0;
+    mouseSens = ms < 1.0 ? 1.0 : (ms > 30.0 ? 30.0 : ms);
+    sharp = _cl(_p.getInt('sharp') ?? 2, 3);
+    fill = _p.getBool('fill') ?? false;
+    resolution = _cl(_p.getInt('gfn_res') ?? 1, kResolutions.length - 1);
+    fps = kFpsOptions.contains(_p.getInt('gfn_fps')) ? _p.getInt('gfn_fps')! : 60;
+    bitrate = kBitrates.contains(_p.getInt('gfn_br')) ? _p.getInt('gfn_br')! : 30;
+    codec = kCodecs.contains(_p.getString('gfn_codec')) ? _p.getString('gfn_codec')! : 'H264';
+    region = _p.getString('gfn_region') ?? 'auto';
+    vpad = _p.getBool('vpad') ?? true;
+    tipsSeen = (_p.getStringList('tips_seen') ?? const <String>[]).toSet();
+    final pl = _p.getString('pad_layout');
+    if (pl != null) {
+      try {
+        padLayout = (jsonDecode(pl) as Map)
+            .map((k, v) => MapEntry(k as String, [for (final n in (v as List)) (n as num).toDouble()]));
+      } catch (_) {
+        padLayout = {};
+      }
+    }
+    touchMouse = _p.getBool('touchMouse') ?? true;
+    favs = {...(_p.getStringList('favs_gfn') ?? <String>[])};
+    all = Catalog.decode(_p.getString('library_gfn_v1')); // só os jogos da Steam/Epic da conta
+    freeGames = Catalog.decode(_p.getString('free_gfn_v1')); // gratuitos da Loja (última lista baixada)
+    catalog = Catalog.decode(_p.getString('catalog_gfn_all_v1')); // catálogo completo (última lista baixada)
+    final raw = _p.getString('played_gfn');
+    if (raw != null) {
+      try {
+        played = (jsonDecode(raw) as Map).map((k, v) => MapEntry(k as String, (v as num).toInt()));
+      } catch (_) {
+        played = {};
+      }
+    }
+  }
+
+  Future<void> setLoggedIn(bool v, {String name = ''}) async {
+    loggedIn = v;
+    userName = v ? name : '';
+    await _p.setBool('gfn_loggedIn', v);
+    await _p.setString('gfn_user', userName);
+    if (v) {
+      notifyListeners();
+      refreshCatalog(force: true); // busca a biblioteca da conta que acabou de entrar
+      return;
+    }
+    all = [];
+    await _p.remove('library_gfn_v1');
+    await _p.remove('library_gfn_ts1');
+    notifyListeners();
+  }
+
+  bool isFav(CloudItem g) => favs.contains(g.id);
+  List<CloudItem> get favorites => _pool.where(isFav).toList();
+
+  /// Biblioteca: favoritos + jogos já abertos (os abertos há pouco primeiro).
+  List<CloudItem> get myGames {
+    final l = _pool.where((g) => isFav(g) || (played[g.title] ?? 0) > 0).toList();
+    l.sort((a, b) {
+      final c = (played[b.title] ?? 0).compareTo(played[a.title] ?? 0);
+      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return l;
+  }
+
+  int get libraryCount => myGames.length;
+
+  /// Lista da aba Biblioteca (com o filtro Todos / Favoritos).
+  List<CloudItem> get library {
+    final l = myGames;
+    return chip == 1 ? l.where(isFav).toList() : l;
+  }
+
+  /// Lista da aba Loja: os jogos gratuitos do GeForce NOW (ou o catálogo todo, em "Todos"), com a pesquisa.
+  List<CloudItem> get store {
+    final src = storeAll ? catalog : freeGames;
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return src;
+    return src.where((g) => g.title.toLowerCase().contains(q)).toList();
+  }
+
+  void setStoreAll(bool v) {
+    if (storeAll == v) return;
+    storeAll = v;
+    notifyListeners();
+    if (v) refreshAllGames();
+  }
+
+  bool isFree(CloudItem g) => freeGames.any((f) => f.id == g.id);
+
+  /// Dá para jogar sem comprar: é gratuito ou está na biblioteca da conta (Steam/Epic).
+  bool isOwned(CloudItem g) {
+    if (isFree(g)) return true;
+    final t = _normTitle(g.title);
+    return all.any((o) => o.id == g.id || _normTitle(o.title) == t);
+  }
+
+  /// Linha da tela inicial: só os seus favoritos (os abertos há pouco primeiro).
+  List<CloudItem> get homeRow => myGames.where(isFav).take(20).toList();
+
+  String get homeRowTitle => 'Favoritos';
+
+  /// Baixa a biblioteca da conta (só jogos que a pessoa possui na Steam e na Epic Games e que o
+  /// GeForce NOW reconhece). No máximo a cada 1 h, ou sempre com force.
+  Future<void> refreshCatalog({bool force = false}) async {
+    refreshFree(force: force); // a lista da Loja é pública e baixa em paralelo
+    if (catalogLoading || !loggedIn) return;
+    final last = _p.getInt('library_gfn_ts1') ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 1).inMilliseconds;
+    if (!force && fresh) return;
+    catalogLoading = true;
+    notifyListeners();
+    try {
+      final r = await Gfn.library().timeout(const Duration(seconds: 90));
+      final lib = Catalog.fromLibrary(r);
+      libraryError = null;
+      all = lib; // vazio também vale: conta sem jogos sincronizados ou lojas desconectadas
+      await _p.setString('library_gfn_v1', Catalog.encode(lib));
+      await _p.setInt('library_gfn_ts1', DateTime.now().millisecondsSinceEpoch);
+    } catch (e) {
+      // sem internet ou NVIDIA fora do ar: fica a lista que já havia
+      final m = e is PlatformException ? (e.message ?? e.code) : e.toString();
+      libraryError = m.length > 160 ? '${m.substring(0, 160)}…' : m;
+    } finally {
+      catalogLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Baixa a lista de jogos gratuitos do catálogo público da NVIDIA (no máximo a cada 12 h, ou sempre com force).
+  Future<void> refreshFree({bool force = false}) async {
+    if (freeLoading) return;
+    final last = _p.getInt('free_gfn_ts1') ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 12).inMilliseconds;
+    if (!force && fresh && freeGames.isNotEmpty) return;
+    freeLoading = true;
+    notifyListeners();
+    try {
+      final l = await Catalog.fetchFree();
+      freeGames = l;
+      await _p.setString('free_gfn_v1', Catalog.encode(l));
+      await _p.setInt('free_gfn_ts1', DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {
+      // sem internet ou NVIDIA fora do ar: fica a lista que já havia
+    } finally {
+      freeLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Baixa o catálogo completo do GeForce NOW (aba Loja > Todos). No máximo a cada 12 h, ou sempre com force.
+  Future<void> refreshAllGames({bool force = false}) async {
+    if (catalogAllLoading) return;
+    final last = _p.getInt('catalog_gfn_all_ts1') ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 12).inMilliseconds;
+    if (!force && fresh && catalog.isNotEmpty) return;
+    catalogAllLoading = true;
+    notifyListeners();
+    try {
+      final l = await Catalog.fetch();
+      catalog = l;
+      await _p.setString('catalog_gfn_all_v1', Catalog.encode(l));
+      await _p.setInt('catalog_gfn_all_ts1', DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {
+      // sem internet ou NVIDIA fora do ar: fica a lista que já havia
+    } finally {
+      catalogAllLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void toggleFav(CloudItem g) {
+    if (!favs.remove(g.id)) favs.add(g.id);
+    _p.setStringList('favs_gfn', favs.toList());
+    notifyListeners();
+  }
+
+  void markPlayed(CloudItem g) {
+    played[g.title] = DateTime.now().millisecondsSinceEpoch;
+    _p.setString('played_gfn', jsonEncode(played));
+  }
+
+  void setTab(int t) {
+    tab = t;
+    notifyListeners();
+  }
+
+  void setChip(int c) {
+    chip = c;
+    notifyListeners();
+  }
+
+  void setQuery(String q) {
+    query = q;
+    if (tab != 2 && q.isNotEmpty) tab = 2;
+    notifyListeners();
+  }
+
+  void showAllFavorites() {
+    query = '';
+    chip = 1;
+    tab = 1;
+    notifyListeners();
+  }
+
+  void setLandscapeMode(int m) {
+    landscapeMode = m;
+    _p.setInt('landscapeMode', m);
+    notifyListeners();
+  }
+
+  void setMouseSens(double v) {
+    mouseSens = v < 1.0 ? 1.0 : (v > 30.0 ? 30.0 : v);
+    _p.setDouble('mouseSens2', mouseSens);
+    notifyListeners();
+  }
+
+  /// Atalho do menu do jogo: 2x → 4x → 6x → 8x → 12x → 16x → 20x → 30x → 2x.
+  void cycleSens() {
+    const steps = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 30.0];
+    var next = steps.first;
+    for (final v in steps) {
+      if (v > mouseSens + 0.01) {
+        next = v;
+        break;
+      }
+    }
+    setMouseSens(next);
+  }
+
+  void setSharp(int v) {
+    sharp = _cl(v, 3);
+    _p.setInt('sharp', sharp);
+    notifyListeners();
+  }
+
+  /// Atalho do menu do jogo: desligada → leve → média → forte → desligada.
+  void cycleSharp() => setSharp(sharp >= 3 ? 0 : sharp + 1);
+
+  void setFill(bool v) {
+    fill = v;
+    _p.setBool('fill', v);
+    notifyListeners();
+  }
+
+  void setResolution(int i) {
+    resolution = _cl(i, kResolutions.length - 1);
+    _p.setInt('gfn_res', resolution);
+    notifyListeners();
+  }
+
+  void setFps(int v) {
+    fps = v;
+    _p.setInt('gfn_fps', v);
+    notifyListeners();
+  }
+
+  void setBitrate(int v) {
+    bitrate = v;
+    _p.setInt('gfn_br', v);
+    notifyListeners();
+  }
+
+  void setCodec(String c) {
+    codec = c;
+    _p.setString('gfn_codec', c);
+    notifyListeners();
+  }
+
+  void setRegion(String r) {
+    region = r;
+    _p.setString('gfn_region', r);
+    notifyListeners();
+  }
+
+  void setVpad(bool v) {
+    vpad = v;
+    _p.setBool('vpad', v);
+    notifyListeners();
+  }
+
+  bool tipSeen(String id) => tipsSeen.contains(id);
+
+  void markTip(String id) {
+    if (tipsSeen.add(id)) _p.setStringList('tips_seen', tipsSeen.toList());
+  }
+
+  void resetTips() {
+    tipsSeen = {};
+    _p.remove('tips_seen');
+  }
+
+  /// Salva o HUD do controle. Não avisa os ouvintes: o editor já está com os valores na tela.
+  void savePadLayout(Map<String, List<double>> m) {
+    padLayout = {for (final e in m.entries) e.key: [...e.value]};
+    _p.setString('pad_layout', jsonEncode(padLayout));
+  }
+
+  void setTouchMouse(bool v) {
+    touchMouse = v;
+    _p.setBool('touchMouse', v);
+    notifyListeners();
+  }
+
+  /// Num celular comprido (20:9, 19,5:9...), pede o modo 21:9 que a NVIDIA oferece
+  /// (2560x1080 no 1080p, 1680x720 no 720p) em vez de 16:9. Vale com ou sem "preencher a tela":
+  /// sem preencher, a imagem aparece inteira (sem corte) com barras finas; preenchendo, corta pouco.
+  /// A NVIDIA só aceita resoluções da lista dela, então não dá para pedir a medida exata da tela.
+  int _streamWidth(int height) {
+    final base = height == 720 ? 1280 : 1920;
+    try {
+      final views = WidgetsBinding.instance.platformDispatcher.views;
+      if (views.isEmpty) return base;
+      final s = views.first.physicalSize;
+      final long = s.width > s.height ? s.width : s.height;
+      final short = s.width > s.height ? s.height : s.width;
+      if (short <= 0 || long / short < 1.95) return base;
+      return height == 720 ? 1680 : 2560;
+    } catch (_) {
+      return base;
+    }
+  }
+
+  /// Parâmetros da sessão enviados ao motor.
+  Map<String, dynamic> sessionArgs(CloudItem g) => {
+        'appId': g.appId,
+        'title': g.title,
+        'width': _streamWidth(resolution == 0 ? 720 : 1080),
+        'height': resolution == 0 ? 720 : 1080,
+        'fps': fps,
+        'maxKbps': bitrate * 1000,
+        'codec': codec,
+        'region': region,
+        'sens': mouseSens / 6.0, // 6x (padrão) = 100%
+      };
+
+  /// Orientações permitidas enquanto um jogo está aberto.
+  List<DeviceOrientation> get gameOrientations {
+    switch (landscapeMode) {
+      case 1:
+        return [DeviceOrientation.landscapeLeft];
+      case 2:
+        return [DeviceOrientation.landscapeRight];
+      default:
+        return [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight];
+    }
+  }
+}
