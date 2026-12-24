@@ -14,8 +14,8 @@ const int _kUp = 0x0001, _kDown = 0x0002, _kLeft = 0x0004, _kRight = 0x0008;
 // Tela de referência do layout (1568 x 705). Tudo é escalado a partir daqui.
 const double _refW = 1568, _refH = 705;
 
-const Color _fill = Color(0xcc202e89);
-const Color _fillOn = Color(0xff2738a5);
+const Color _fill = Color(0xcc11131c);
+const Color _fillOn = Color(0xff0a84ff);
 const Color _ring = Color(0x26FFFFFF);
 const Color _edge = Color(0x66FFFFFF);
 

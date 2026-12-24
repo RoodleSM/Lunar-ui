@@ -38,7 +38,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * Activity do Roodle Gaming: ponte Flutter <-> motor GeForce NOW (Kotlin) e captura de teclado, mouse e controle
+ * Activity do Lunar: ponte Flutter <-> motor GeForce NOW (Kotlin) e captura de teclado, mouse e controle
  * durante o jogo. Tudo vai direto ao servidor pelo canal de entrada do WebRTC.
  */
 @SuppressLint("NewApi", "MissingPermission")
@@ -113,6 +113,10 @@ class MainActivity : FlutterActivity() {
                 "regions" -> async { engine.listRegions() }
                 "status" -> result.success(deviceStatus())
                 "stats" -> result.success(deviceStats())
+                "storage" -> {
+                    val fs = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                    result.success(JSONObject().put("total", fs.totalBytes).put("used", fs.totalBytes - fs.availableBytes).toString())
+                }
                 "accountsList" -> async { accounts.list() }
                 "library" -> async { library.list() }
                 "accountLinkStart" -> async { accounts.startLink(call.argument<String>("provider") ?: "") }

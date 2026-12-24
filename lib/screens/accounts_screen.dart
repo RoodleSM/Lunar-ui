@@ -2,7 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../gfn/gfn.dart';
-import '../widgets/common.dart';
+import '../theme.dart';
+import '../ui/widgets.dart';
 
 /// Conecta contas de lojas (Steam, Epic Games) ao GeForce NOW, para não precisar entrar nelas
 /// dentro de cada jogo. A loja abre no navegador e volta sozinha para o app.
@@ -207,7 +208,7 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
             : 'Conectada${name.isNotEmpty ? ' · $name' : ''}${games > 0 ? ' · $games jogos sincronizados' : ''}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Panel(
+      child: LunarPanel(
         radius: 24,
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -224,7 +225,7 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
             ),
           const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, children: [
-            NeonButton(
+            LunarButton(
               label: connected && !expired ? 'Reconectar' : 'Conectar',
               autofocus: _accounts.isNotEmpty && identical(acc, _accounts.first),
               icon: Icons.link,
@@ -232,9 +233,9 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
               onTap: idle ? () => _link(p) : () {},
             ),
             if (p == 'STEAM' && connected)
-              NeonButton(label: 'Sincronizar', icon: Icons.sync, onTap: idle ? () => _sync(p) : () {}),
+              LunarButton(label: 'Sincronizar', icon: Icons.sync, onTap: idle ? () => _sync(p) : () {}),
             if (connected)
-              NeonButton(label: 'Desconectar', icon: Icons.link_off, onTap: idle ? () => _unlink(p) : () {}),
+              LunarButton(label: 'Desconectar', icon: Icons.link_off, onTap: idle ? () => _unlink(p) : () {}),
           ]),
         ]),
       ),
@@ -243,28 +244,10 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    final a = accentOf(context);
-    return Scaffold(
-      body: Stack(children: [
-        const Positioned.fill(child: GlassBackground()),
-        SafeArea(
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 22, 4),
-              child: Row(children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back, color: kInk),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 4),
-                const Expanded(
-                  child: Text('Contas de jogos',
-                      style: TextStyle(color: kInk, fontSize: 22, fontWeight: FontWeight.w900)),
-                ),
-              ]),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
+    const a = kAccent;
+    return LunarPage(
+      title: 'Contas de jogos',
+      child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Padding(
@@ -299,12 +282,12 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8, left: 4),
-                      child: Text(_error!, style: const TextStyle(color: kGold, fontSize: 13)),
+                      child: Text(_error!, style: const TextStyle(color: kAccent, fontSize: 13)),
                     ),
                   if (!_loading && _accounts.isEmpty && _error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 14),
-                      child: NeonButton(
+                      child: LunarButton(
                           label: 'Tentar de novo',
                           icon: Icons.refresh,
                           primary: true,
@@ -318,10 +301,6 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
                     ),
                 ]),
               ),
-            ),
-          ]),
-        ),
-      ]),
     );
   }
 }

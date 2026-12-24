@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../gfn/gfn.dart';
 import '../state.dart';
-import '../widgets/common.dart';
+import '../theme.dart';
+import '../ui/widgets.dart';
 import '../widgets/pad_nav.dart';
 
 /// Entrada da conta NVIDIA (GeForce NOW) por código: a pessoa abre a página da NVIDIA, entra e
@@ -104,16 +105,16 @@ class _LoginGateState extends State<LoginGate> {
 
   @override
   Widget build(BuildContext context) {
-    final a = accentOf(context);
+    const a = kAccent;
     return Scaffold(
       body: Stack(children: [
-        const Positioned.fill(child: GlassBackground()),
+        const Positioned.fill(child: LunarWallpaper(dim: 0.6)),
         SafeArea(
           child: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 14),
               child: Row(children: [
-                const RoodleLogo(size: 40),
+                const LunarLogo(size: 40),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
@@ -129,19 +130,19 @@ class _LoginGateState extends State<LoginGate> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Panel(
+                child: LunarPanel(
                   child: Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: _error != null
                           ? Column(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.error_outline, color: kGold, size: 40),
+                              const Icon(Icons.error_outline, color: kAccent, size: 40),
                               const SizedBox(height: 12),
                               Text(_error!,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: kInk, fontSize: 14)),
                               const SizedBox(height: 16),
-                              NeonButton(label: 'Tentar de novo', icon: Icons.refresh, primary: true, autofocus: true, onTap: _start),
+                              LunarButton(label: 'Tentar de novo', icon: Icons.refresh, primary: true, autofocus: true, onTap: _start),
                             ])
                           : _code != null
                               ? Column(mainAxisSize: MainAxisSize.min, children: [
@@ -149,7 +150,7 @@ class _LoginGateState extends State<LoginGate> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(color: kInk, fontSize: 15)),
                                   const SizedBox(height: 12),
-                                  NeonButton(
+                                  LunarButton(
                                       label: 'Abrir página de login',
                                       icon: Icons.open_in_new,
                                       primary: true,

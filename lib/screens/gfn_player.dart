@@ -9,7 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../gfn/gfn.dart';
 import '../models.dart';
 import '../state.dart';
-import '../widgets/common.dart';
+import '../theme.dart';
 import '../widgets/loading_overlay.dart';
 import '../widgets/controller_pad.dart';
 import '../widgets/pad_nav.dart';
@@ -394,9 +394,9 @@ class _GfnPlayerState extends State<GfnPlayer> {
     final panel = Container(
       width: w + pad.left,
       decoration: BoxDecoration(
-        color: const Color(0xf20c1134),
+        color: const Color(0xf211131c),
         borderRadius: const BorderRadius.horizontal(right: Radius.circular(28)),
-        border: Border.all(color: kLine, width: 1),
+        border: Border.all(color: kRim, width: 1),
         boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 32, offset: Offset(10, 0))],
       ),
       child: Material(
@@ -441,7 +441,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
-              child: Divider(height: 1, thickness: 1, color: kLine),
+              child: Divider(height: 1, thickness: 1, color: kRim),
             ),
             row(items.length - 1),
           ]),
@@ -525,22 +525,22 @@ class _MenuRow extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           height: 48,
           decoration: BoxDecoration(
-            color: kGold,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: selected ? kGoldLight : Colors.transparent, width: 2),
-            boxShadow: selected ? const [BoxShadow(color: Color(0x664fd2ff), blurRadius: 18)] : null,
+            border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 2),
+            boxShadow: selected ? const [BoxShadow(color: Color(0x88ffffff), blurRadius: 18)] : null,
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(e.icon, color: kOnGold, size: 24),
+            Icon(e.icon, color: Colors.black, size: 24),
             const SizedBox(width: 8),
-            Text(e.label, style: const TextStyle(color: kOnGold, fontSize: 15.5, fontWeight: FontWeight.w700)),
+            Text(e.label, style: const TextStyle(color: Colors.black, fontSize: 15.5, fontWeight: FontWeight.w700)),
           ]),
         ),
       );
     }
 
     const red = Color(0xffff8a95);
-    final accent = e.danger ? red : kGold;
+    final accent = e.danger ? red : kAccent;
     final iconCol = selected ? accent : (e.danger ? red : kInkSoft);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -564,7 +564,7 @@ class _MenuRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      color: e.danger ? red : (selected ? kInk : const Color(0xffd1d7ee)),
+                      color: e.danger ? red : (selected ? kInk : const Color(0xffdadce4)),
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500)),
               if (e.hint != null)
@@ -575,8 +575,8 @@ class _MenuRow extends StatelessWidget {
           if (e.value != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0x1a4fd2ff), borderRadius: BorderRadius.circular(10)),
-              child: Text(e.value!, style: const TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.w700)),
+              decoration: BoxDecoration(color: const Color(0x260a84ff), borderRadius: BorderRadius.circular(10)),
+              child: Text(e.value!, style: const TextStyle(color: kAccent, fontSize: 12.5, fontWeight: FontWeight.w700)),
             ),
           if (e.chevron) const Icon(Icons.chevron_right_rounded, color: kInkSoft, size: 22),
         ]),
@@ -596,7 +596,7 @@ class _MiniSwitch extends StatelessWidget {
       height: 22,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: on ? kGold : const Color(0xff1a256f),
+        color: on ? kAccent : const Color(0xff2b2f40),
         borderRadius: BorderRadius.circular(11),
       ),
       child: AnimatedAlign(
@@ -606,7 +606,7 @@ class _MiniSwitch extends StatelessWidget {
         child: Container(
           width: 16,
           height: 16,
-          decoration: BoxDecoration(color: on ? kOnGold : kInkSoft, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: on ? Colors.white : kInkSoft, shape: BoxShape.circle),
         ),
       ),
     );

@@ -1,5 +1,5 @@
 name: ryzengx
-description: "Roodle Gaming - launcher de jogos na nuvem (GeForce NOW, interface horizontal azul escuro)"
+description: "Lunar - launcher de jogos na nuvem (GeForce NOW)"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -15,8 +15,5 @@ dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/img/home_wallpaper.jpg
-    - assets/img/bg_blur.jpg
-    - assets/img/title.png
+    - assets/img/wallpaper.png
     - assets/img/logo.png
-    - assets/img/fortnite.jpg

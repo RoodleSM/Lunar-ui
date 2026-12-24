@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models.dart';
-import 'common.dart';
+import '../theme.dart';
+import '../ui/cover.dart';
+import '../ui/widgets.dart';
 
-/// Tela de carregamento que cobre o site do Roodle Gaming até a sessão iniciar.
+/// Tela de carregamento que cobre o jogo até a sessão iniciar.
 class LoadingOverlay extends StatefulWidget {
   final CloudItem item;
   final String status;
@@ -57,12 +59,12 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final a = accentOf(context);
+    const a = kAccent;
     final size = MediaQuery.of(context).size;
     final coverH = math.min(size.shortestSide * 0.62, 260.0);
     final coverW = coverH * 2 / 3;
     return Stack(fit: StackFit.expand, children: [
-      const GlassBackground(),
+      const LunarWallpaper(dim: 0.55),
       const ColoredBox(color: Color(0x66000000)),
       SafeArea(
         child: Center(
@@ -75,7 +77,7 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
                   height: coverH,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: kGold.withAlpha(170), width: 1.6),
+                    border: Border.all(color: kAccent.withAlpha(170), width: 1.6),
                     boxShadow: [
                       BoxShadow(
                         color: a.withAlpha((90 + 90 * _c.value).round()),
@@ -110,7 +112,7 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
                         value: widget.progress,
                         minHeight: 6,
                         color: a,
-                        backgroundColor: kGold.withAlpha(45),
+                        backgroundColor: kAccent.withAlpha(45),
                       ),
                     ),
                     if (widget.queueText != null) ...[
@@ -119,7 +121,7 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: kGold, fontSize: 14, fontWeight: FontWeight.w700)),
+                              color: kAccent, fontSize: 14, fontWeight: FontWeight.w700)),
                     ],
                     if (!widget.item.isApp) ...[
                       const SizedBox(height: 12),
@@ -139,7 +141,7 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
                       Text(widget.errorText!,
                           maxLines: 7,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: kGold, fontSize: 13)),
+                          style: const TextStyle(color: kAccent, fontSize: 13)),
                       const SizedBox(height: 6),
                       const Text('Toque em ☰ para sair e tentar de novo.',
                           style: TextStyle(color: kInkSoft, fontSize: 12.5)),

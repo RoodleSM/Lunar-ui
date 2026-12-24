@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state.dart';
 
-const Color _ringCol = Color(0xff4fd2ff);
+const Color _ringCol = Colors.white;
 
 /// Chave do navegador principal: o botão B do controle usa para voltar.
 final GlobalKey<NavigatorState> padNavKey = GlobalKey<NavigatorState>();
@@ -19,6 +19,7 @@ Map<ShortcutActivator, Intent> padShortcuts() => {
       ...WidgetsApp.defaultShortcuts,
       const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
       const SingleActivator(LogicalKeyboardKey.gameButtonB): const PadBackIntent(),
+      const SingleActivator(LogicalKeyboardKey.escape): const PadBackIntent(),
     };
 
 Map<Type, Action<Intent>> padActions() => {
@@ -48,6 +49,7 @@ class PadMode {
 
   static bool _isPad(LogicalKeyboardKey k) =>
       _isMove(k) ||
+      k == LogicalKeyboardKey.tab ||
       _isAct(k) ||
       k == LogicalKeyboardKey.gameButtonB ||
       k == LogicalKeyboardKey.gameButtonX ||
@@ -83,6 +85,7 @@ class PadFocus extends StatefulWidget {
   final VoidCallback? onX;
   final VoidCallback? onY;
   final ValueChanged<bool>? onFocusChange;
+  final ValueChanged<bool>? onHover; // mouse por cima
   final bool autofocus;
   final bool ring;
   final double radius;
@@ -96,6 +99,7 @@ class PadFocus extends StatefulWidget {
     this.onX,
     this.onY,
     this.onFocusChange,
+    this.onHover,
     this.autofocus = false,
     this.ring = true,
     this.radius = 16,
@@ -108,6 +112,7 @@ class PadFocus extends StatefulWidget {
 
 class _PadFocusState extends State<PadFocus> {
   bool _focused = false;
+  bool _hover = false;
 
   KeyEventResult _key(FocusNode n, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
@@ -156,17 +161,27 @@ class _PadFocusState extends State<PadFocus> {
         widget.onFocusChange?.call(f);
         if (f) _reveal();
       },
-      child: ValueListenableBuilder<bool>(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) {
+          setState(() => _hover = true);
+          widget.onHover?.call(true);
+        },
+        onExit: (_) {
+          setState(() => _hover = false);
+          widget.onHover?.call(false);
+        },
+        child: ValueListenableBuilder<bool>(
         valueListenable: PadMode.on,
         builder: (context, on, _) {
-          final show = _focused && on;
+          final show = (_focused && on) || _hover;
           final inner = widget.builder != null ? widget.builder!(context, show) : widget.child!;
           if (!widget.ring) return inner;
           return AnimatedContainer(
             duration: const Duration(milliseconds: 110),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.radius),
-              boxShadow: show ? const [BoxShadow(color: Color(0x664fd2ff), blurRadius: 14)] : const [],
+              boxShadow: show ? const [BoxShadow(color: Color(0x88ffffff), blurRadius: 18)] : const [],
             ),
             foregroundDecoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.radius),
@@ -176,7 +191,7 @@ class _PadFocusState extends State<PadFocus> {
           );
         },
       ),
-    );
+    ));
   }
 }
 
@@ -264,7 +279,7 @@ class _TipOverlayState extends State<TipOverlay> {
         alignment: Alignment.center,
         decoration: BoxDecoration(color: const Color(0xfff3f2f6), borderRadius: BorderRadius.circular(12)),
         child: Text(g,
-            style: const TextStyle(color: Color(0xff0e143c), fontSize: 11, fontWeight: FontWeight.w800)),
+            style: const TextStyle(color: Color(0xff05060a), fontSize: 11, fontWeight: FontWeight.w800)),
       );
 
   Widget _card(int i) {
@@ -278,9 +293,9 @@ class _TipOverlayState extends State<TipOverlay> {
           constraints: const BoxConstraints(maxWidth: 560),
           padding: const EdgeInsets.fromLTRB(14, 8, 6, 10),
           decoration: BoxDecoration(
-            color: const Color(0xf2111848),
+            color: const Color(0xf211131c),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0x554fd2ff)),
+            border: Border.all(color: const Color(0x33ffffff)),
             boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18, offset: Offset(0, 6))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -293,13 +308,13 @@ class _TipOverlayState extends State<TipOverlay> {
               ),
               const SizedBox(width: 10),
               Text('${i + 1}/${widget.tips.length}',
-                  style: const TextStyle(color: Color(0xff8191cf), fontSize: 11)),
+                  style: const TextStyle(color: Color(0xffa3a7b5), fontSize: 11)),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _finish,
                 child: const Padding(
                   padding: EdgeInsets.all(6),
-                  child: Icon(Icons.close, size: 16, color: Color(0xff8191cf)),
+                  child: Icon(Icons.close, size: 16, color: Color(0xffa3a7b5)),
                 ),
               ),
             ]),

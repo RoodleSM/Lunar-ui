@@ -56,6 +56,9 @@ class Gfn {
   /// Zonas de servidor da conta com ping (ms) e fila; -1 = sem dado. `best` é a escolha automática.
   static Future<Map<String, dynamic>> regions() => _json('regions');
 
+  /// Armazenamento interno do aparelho, em bytes: {used, total}.
+  static Future<Map<String, dynamic>> storage() => _json('storage');
+
   /// Bateria, rede e bluetooth do aparelho (barra do topo).
   static Future<Map<String, dynamic>> deviceStatus() => _json('status');
 

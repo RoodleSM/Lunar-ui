@@ -39,6 +39,16 @@ jobs:
           python3 tool/apply_android.py
           flutter pub get
 
+      - name: Captura da tela principal (para comparar com o desenho)
+        continue-on-error: true
+        run: flutter test --update-goldens test/home_screenshot_test.dart
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Lunar-tela-principal
+          path: test/goldens/home.png
+
       - name: Mais tentativas do Gradle nos downloads (erro 429 do Maven Central)
         run: |
           mkdir -p ~/.gradle
@@ -88,12 +98,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Roodle Gaming build ${{ github.run_number }}
+          name: Lunar build ${{ github.run_number }}
           files: build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: Roodle-Gaming-apk
+          name: Lunar-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 1

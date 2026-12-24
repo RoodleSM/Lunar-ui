@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../state.dart';
-import '../widgets/common.dart';
+import '../theme.dart';
+import '../ui/cover.dart';
+import '../ui/widgets.dart';
 import 'gfn_player.dart';
 
 void openCloud(BuildContext context, AppState s, CloudItem g) {
@@ -20,7 +22,7 @@ void showDetails(BuildContext context, AppState s, CloudItem g) {
     builder: (ctx) => ListenableBuilder(
       listenable: s,
       builder: (ctx, _) {
-        final a = accentOf(ctx);
+        const a = kAccent;
         final fav = s.isFav(g);
         final owned = g.isApp || s.isOwned(g); // sem o jogo: o botão vira "Adquirir"
         return Dialog(
@@ -30,8 +32,8 @@ void showDetails(BuildContext context, AppState s, CloudItem g) {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
-              child: Panel(
-            radius: 30,
+              child: LunarPanel(
+            radius: 22,
             padding: const EdgeInsets.all(18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -65,7 +67,7 @@ void showDetails(BuildContext context, AppState s, CloudItem g) {
               Row(children: [
                 Expanded(
                   flex: 3,
-                  child: NeonButton(
+                  child: LunarButton(
                     label: g.isApp ? 'Abrir' : (owned ? 'Jogar' : 'Adquirir'),
                     icon: owned ? Icons.play_arrow_rounded : Icons.shopping_cart_outlined,
                     primary: true,
@@ -79,7 +81,7 @@ void showDetails(BuildContext context, AppState s, CloudItem g) {
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
-                  child: NeonButton(
+                  child: LunarButton(
                     label: fav ? 'Remover' : 'Favoritar',
                     icon: fav ? Icons.favorite : Icons.favorite_border,
                     onTap: () => s.toggleFav(g),
@@ -105,7 +107,7 @@ Widget _chip(String t, Color a, bool filled) => Container(
       ),
       child: Text(t,
           style: TextStyle(
-              color: filled ? kOnGold : kInk,
+              color: kInk,
               fontWeight: FontWeight.w700,
               fontSize: 12)),
     );

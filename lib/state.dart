@@ -43,7 +43,6 @@ class AppState extends ChangeNotifier {
   bool loggedIn = false;
   String userName = '';
 
-  int tab = 0; // 0 Início, 1 Biblioteca, 2 Loja, 3 Configurações
   int chip = 0;
   String query = '';
 
@@ -58,7 +57,7 @@ class AppState extends ChangeNotifier {
   bool freeLoading = false;
   String? libraryError; // motivo de a biblioteca não ter carregado (aparece na tela vazia)
 
-  static const _placeholder = CloudItem('Roodle Gaming', '', '0');
+  static const _placeholder = CloudItem('Lunar', '', '0');
 
   /// Tudo o que o app conhece: biblioteca da conta + jogos gratuitos da Loja (sem repetir).
   List<CloudItem> get _pool {
@@ -191,10 +190,35 @@ class AppState extends ChangeNotifier {
     return all.any((o) => o.id == g.id || _normTitle(o.title) == t);
   }
 
-  /// Linha da tela inicial: só os seus favoritos (os abertos há pouco primeiro).
-  List<CloudItem> get homeRow => myGames.where(isFav).take(20).toList();
+  static const _popular = [
+    'fortnite', 'counterstrike2', 'apexlegends', 'destiny2', 'warframe', 'rocketleague', 'marvelrivals',
+    'genshinimpact', 'thefinals', 'pathofexile2',
+  ];
 
-  String get homeRowTitle => 'Favoritos';
+  /// Ordem de sugestão: favoritos e recentes, biblioteca da conta, gratuitos conhecidos e o resto.
+  List<CloudItem> get _suggested {
+    int rank(CloudItem g) {
+      final i = _popular.indexOf(_normTitle(g.title));
+      return i < 0 ? _popular.length : i;
+    }
+
+    final free = [...freeGames]..sort((a, b) => rank(a).compareTo(rank(b)));
+    final seen = <String>{};
+    return [
+      for (final g in [...myGames, ...all, ...free])
+        if (seen.add(g.id)) g
+    ];
+  }
+
+  /// Jogos da fileira grande da tela principal.
+  List<CloudItem> get homeGames => _suggested.take(6).toList();
+
+  /// Três jogos da Lunar Store: os primeiros que não estão na fileira de cima (ou os que houver).
+  List<CloudItem> get storeShowcase {
+    final top = homeGames.map((g) => g.id).toSet();
+    final rest = _suggested.where((g) => !top.contains(g.id) && isFree(g)).take(3).toList();
+    return rest.length == 3 ? rest : _suggested.take(3).toList();
+  }
 
   /// Baixa a biblioteca da conta (só jogos que a pessoa possui na Steam e na Epic Games e que o
   /// GeForce NOW reconhece). No máximo a cada 1 h, ou sempre com force.
@@ -276,11 +300,6 @@ class AppState extends ChangeNotifier {
     _p.setString('played_gfn', jsonEncode(played));
   }
 
-  void setTab(int t) {
-    tab = t;
-    notifyListeners();
-  }
-
   void setChip(int c) {
     chip = c;
     notifyListeners();
@@ -288,14 +307,6 @@ class AppState extends ChangeNotifier {
 
   void setQuery(String q) {
     query = q;
-    if (tab != 2 && q.isNotEmpty) tab = 2;
-    notifyListeners();
-  }
-
-  void showAllFavorites() {
-    query = '';
-    chip = 1;
-    tab = 1;
     notifyListeners();
   }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Depois de `flutter create`, aplica a parte Android do Roodle Gaming (motor GeForce NOW em Kotlin).
+"""Depois de `flutter create`, aplica a parte Android do Lunar (motor GeForce NOW em Kotlin).
 Rode na raiz do projeto: python3 tool/apply_android.py"""
 import pathlib, re, shutil, sys
 
@@ -45,7 +45,7 @@ for f in RES.rglob("*"):
             f.unlink()
 for sx in RES.glob("values*/strings.xml"):
     t = sx.read_text()
-    sx.write_text(re.sub(r'(<string name="app_name"[^>]*>)[^<]*(</string>)', r"\g<1>Roodle Gaming\g<2>", t))
+    sx.write_text(re.sub(r'(<string name="app_name"[^>]*>)[^<]*(</string>)', r"\g<1>Lunar\g<2>", t))
 
 # 3) build.gradle(.kts) do app
 kts = (A / "app/build.gradle.kts").exists()
