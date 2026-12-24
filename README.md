@@ -1,19 +1,12 @@
-# Roodle Gaming
+# Lunar
 
-App Android em Flutter para jogar na nuvem pelo **GeForce NOW**, em tela cheia na horizontal, com interface
-pensada para controle, toque e teclado.
+App Android em Flutter para jogar na nuvem pelo **GeForce NOW**, em tela cheia na horizontal, com navegação
+por controle, teclado, mouse e toque.
 
-## Recursos
-
-- **Início**: papel de parede animado (o cabelo do personagem balança em loop), atalho "Jogar agora", favoritos e
-  o destaque da semana.
-- **Biblioteca**: jogos da sua conta (Steam/Epic), favoritos e os que você jogou por último.
-- **Loja**: todos os jogos gratuitos do GeForce NOW. Em **Todos**, o catálogo completo; nos jogos que você não tem,
-  o botão **Adquirir** abre a sessão para comprar pela Steam da nuvem.
-- **Durante o jogo**: menu lateral (controle na tela, editar HUD, toque como mouse, sensibilidade, esticar tela,
-  nitidez, estatísticas), teclado, mouse e controle físicos.
-- **Estatísticas do aparelho** no topo (temperatura da GPU e da CPU, frequência da CPU e velocidade da rede) em
-  tempo real. O que o celular não deixar ler aparece como `--`.
+- **Tela principal**: abas Jogos e Mídia, fileira de jogos, destaque com "Jogar agora", Lunar Store e painéis.
+- **Biblioteca e Lunar Store**: jogos da conta, favoritos, gratuitos, catálogo completo e busca.
+- **Durante o jogo**: menu lateral, controle na tela, editor de HUD e estatísticas.
+- **Dados de exemplo**: amigos, notificações e mídia, isolados em `lib/data/sample_data.dart`.
 
 ## Como funciona
 
@@ -35,16 +28,16 @@ O catálogo vem da lista pública de jogos suportados do GeForce NOW.
 
 ```
 lib/
-  main.dart            início do app e barra do topo
-  state.dart           estado global (catálogo, favoritos, ajustes)
-  models.dart          modelos de dados
-  data/                catálogo do GeForce NOW e mapa de movimento do cabelo
-  gfn/                 ponte Flutter <-> motor Kotlin
-  screens/             telas (início, biblioteca, loja, detalhes, ajustes, player...)
-  widgets/             componentes (tema, estatísticas, wallpaper, controle virtual...)
-android_overlay/       parte Android aplicada sobre o projeto gerado (Kotlin, manifest, ícones)
-tool/apply_android.py  aplica o overlay depois do `flutter create`
-assets/img/            imagens do app
+  main.dart, theme.dart   início do app e cores
+  state.dart, models.dart estado e modelos
+  data/                   catálogo do GeForce NOW e dados de exemplo
+  gfn/                    ponte Flutter <-> motor Kotlin
+  screens/                telas
+  ui/                     componentes visuais do Lunar
+  widgets/                controle virtual, carregamento, navegação por foco
+android_overlay/          parte Android aplicada sobre o projeto gerado
+tool/apply_android.py     aplica o overlay depois do `flutter create`
+assets/img/               wallpaper.png e logo.png
 ```
 
 ## Gerar o APK
