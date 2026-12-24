@@ -113,6 +113,37 @@ class GfnLibrary(private val auth: GfnAuth) {
         return ""
     }
 
+    /** { "games": [ { title, cover, banner } ] } de todos os jogos, para os que não têm capa na Steam. */
+    fun covers(): String {
+        val a = auth.ensureFresh()
+        val token = a.serviceToken
+        val vpc = vpcId(token, a.userId, a.provider.streamingUrl)
+        val out = JSONArray()
+        var cursor = ""
+        for (page in 0 until MAX_PAGES) {
+            val vars = JSONObject().put("vpcId", vpc).put("locale", "en_US").put("sortString", "sortName:ASC")
+                .put("fetchCount", PAGE).put("cursor", cursor).put("filters", JSONObject())
+            val apps = post(token, vars)
+            val items = apps.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until items.length()) {
+                val app = items.optJSONObject(i) ?: continue
+                val images = app.optJSONObject("images")
+                val cover = firstImage(images, "GAME_BOX_ART", "KEY_ART", "KEY_IMAGE")
+                if (cover.isEmpty()) continue
+                out.put(
+                    JSONObject().put("title", app.optString("title").trim()).put("cover", cover)
+                        .put("banner", firstImage(images, "TV_BANNER", "HERO_IMAGE", "KEY_IMAGE", "KEY_ART")),
+                )
+            }
+            val info = apps.optJSONObject("pageInfo")
+            if (info == null || !info.optBoolean("hasNextPage", false)) break
+            val next = info.optString("endCursor")
+            if (next.isEmpty() || next == cursor) break
+            cursor = next
+        }
+        return JSONObject().put("games", out).toString()
+    }
+
     /** { "games": [ { title, appId, cover, banner, genres[], store } ] } só com Steam e Epic. */
     fun list(): String {
         val a = auth.ensureFresh()

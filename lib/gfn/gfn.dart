@@ -56,6 +56,9 @@ class Gfn {
   /// Zonas de servidor da conta com ping (ms) e fila; -1 = sem dado. `best` é a escolha automática.
   static Future<Map<String, dynamic>> regions() => _json('regions');
 
+  /// Capas oficiais de todos os jogos do GeForce NOW: {games: [{title, cover, banner}]}.
+  static Future<Map<String, dynamic>> covers() => _json('covers');
+
   /// Armazenamento interno do aparelho, em bytes: {used, total}.
   static Future<Map<String, dynamic>> storage() => _json('storage');
 

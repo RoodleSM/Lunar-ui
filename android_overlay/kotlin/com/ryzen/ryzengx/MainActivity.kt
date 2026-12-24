@@ -119,6 +119,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "accountsList" -> async { accounts.list() }
                 "library" -> async { library.list() }
+                "covers" -> async { library.covers() }
                 "accountLinkStart" -> async { accounts.startLink(call.argument<String>("provider") ?: "") }
                 "accountLinkPoll" -> async { accounts.pollLink() }
                 "accountSync" -> async { accounts.sync(call.argument<String>("provider") ?: "") }

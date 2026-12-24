@@ -7,6 +7,7 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/cover.dart';
+import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'accounts_screen.dart';
 import 'details.dart';
@@ -125,8 +126,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: MediaQuery(
                       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
                       child: Stack(children: [
+                        Positioned.fill(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            child: Stack(key: ValueKey(_tab), children: _tab == 0 ? _games() : _media()),
+                          ),
+                        ),
                         ..._header(),
-                        if (_tab == 0) ..._games() else ..._media(),
                       ]),
                     ),
                   ),
@@ -203,7 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final h = on ? 180.0 : (small ? 126.0 : 150.0);
     return Padding(
       padding: const EdgeInsets.only(right: 16),
-      child: Semantics(
+      child: Appear(
+        delay: 60 + i * 45,
+        child: Semantics(
         button: true,
         label: label,
         child: Tap(
@@ -229,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ClipRRect(borderRadius: BorderRadius.circular(15), child: child),
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -299,23 +307,25 @@ class _HomeScreenState extends State<HomeScreen> {
       Positioned(
         left: 75,
         top: 349,
-        child: Container(
+        child: Appear(delay: 180, child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           decoration: cardBox(20),
           child: Text('Em destaque', style: _t(17, weight: FontWeight.w600)),
-        ),
+        )),
       ),
-      Positioned(left: 75, top: 400, child: Text('Bem-vindo de volta!', style: _t(54, weight: FontWeight.w800))),
+      Positioned(left: 75, top: 400, child: Appear(delay: 240, child: Text('Bem-vindo de volta!', style: _t(54, weight: FontWeight.w800)))),
       Positioned(
         left: 75,
         top: 473,
-        child: Text('Explore novos jogos, descubra conteúdos\nincríveis e aproveite ao máximo sua experiência.',
-            style: _t(24, color: const Color(0xffc7cad6), height: 1.35)),
+        child: Appear(
+            delay: 300,
+            child: Text('Explore novos jogos, descubra conteúdos\nincríveis e aproveite ao máximo sua experiência.',
+                style: _t(24, color: const Color(0xffc7cad6), height: 1.35))),
       ),
       Positioned(
         left: 75,
         top: 564,
-        child: Row(children: [
+        child: Appear(delay: 360, child: Row(children: [
           Tap(
             radius: 30,
             onTap: _play,
@@ -342,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        ]),
+        ])),
       ),
       // Lunar Store
       Positioned(left: 64, bottom: 244, child: Text('Lunar Store', style: _t(24, weight: FontWeight.w700))),
@@ -350,7 +360,10 @@ class _HomeScreenState extends State<HomeScreen> {
         left: 62,
         bottom: 55,
         child: Row(children: [
-          for (final g in store) ...[_storeCard(g), const SizedBox(width: 11)],
+          for (final (i, g) in store.indexed) ...[
+            Appear(delay: 420 + i * 60, child: _storeCard(g)),
+            const SizedBox(width: 11),
+          ],
           Tap(
             radius: 16,
             onTap: () => _library(store: true),
@@ -373,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Positioned(
         right: 50,
         bottom: 46,
-        child: Column(children: [
+        child: Appear(delay: 500, child: Column(children: [
           _sidePanel(
             leading: Container(width: 16, height: 16, decoration: const BoxDecoration(color: kOnline, shape: BoxShape.circle)),
             title: 'Amigos online',
@@ -417,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
             onTap: () {},
           ),
-        ]),
+        ])),
       ),
     ];
   }
@@ -432,7 +445,7 @@ class _HomeScreenState extends State<HomeScreen> {
             for (var i = 0; i < sampleMedia.length; i++)
               Padding(
                 padding: const EdgeInsets.only(right: 18),
-                child: Tap(
+                child: Appear(delay: i * 70, child: Tap(
                   radius: 18,
                   autofocus: i == 0,
                   onTap: () => ScaffoldMessenger.of(context)
@@ -444,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: cardBox(18),
                     child: Text(sampleMedia[i], style: _t(24, weight: FontWeight.w700)),
                   ),
-                ),
+                )),
               ),
           ]),
         ),

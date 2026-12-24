@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../gfn/gfn.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import '../widgets/pad_nav.dart';
 import 'accounts_screen.dart';
@@ -97,7 +98,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Lista as zonas com ping e fila e deixa escolher uma (ou voltar ao automático).
   Future<void> _pickRegion(BuildContext context) async {
     const a = kAccent;
-    await showDialog<void>(
+    await showLunarDialog<void>(
       context: context,
       builder: (dc) => Dialog(
         backgroundColor: kCard,

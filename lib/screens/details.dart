@@ -3,6 +3,7 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/cover.dart';
+import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'gfn_player.dart';
 
@@ -16,9 +17,8 @@ void openCloud(BuildContext context, AppState s, CloudItem g) {
 }
 
 void showDetails(BuildContext context, AppState s, CloudItem g) {
-  showDialog(
+  showLunarDialog<void>(
     context: context,
-    barrierColor: const Color(0xaa000000),
     builder: (ctx) => ListenableBuilder(
       listenable: s,
       builder: (ctx, _) {

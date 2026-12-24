@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui/motion.dart';
 
 /// Paleta do Lunar.
 const Color kBg = Color(0xff05060a); // fundo
@@ -12,6 +13,7 @@ const Color kOnline = Color(0xff30d158); // status online
 ThemeData lunarTheme() => ThemeData(
       brightness: Brightness.dark,
       scaffoldBackgroundColor: kBg,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: LunarTransitions()}),
       focusColor: const Color(0x22ffffff),
       colorScheme: const ColorScheme.dark(primary: kAccent, secondary: kAccent, surface: kCard),
       snackBarTheme: const SnackBarThemeData(

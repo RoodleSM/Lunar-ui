@@ -40,13 +40,22 @@ class Cover extends StatelessWidget {
     );
   }
 
+  /// Último recurso: arte guardada no app (Fortnite) ou o cartão com o título.
+  Widget _last(BuildContext c) {
+    if (item.title.toLowerCase().contains('fortnite')) {
+      return Image.asset('assets/img/fortnite.jpg',
+          fit: fit, alignment: alignment, width: double.infinity, height: double.infinity);
+    }
+    return _card(c);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (offline) return ClipRRect(borderRadius: BorderRadius.circular(radius), child: _card(context));
     final urls = item.coverUrls(wide: wide);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: _NetCover(item: item, urls: urls, fit: fit, alignment: alignment, fallback: _card),
+      child: _NetCover(item: item, urls: urls, fit: fit, alignment: alignment, fallback: _last),
     );
   }
 }
@@ -110,6 +119,15 @@ class _NetCoverState extends State<_NetCover> {
         });
         return widget.fallback(c);
       },
+      // a capa surge esmaecendo quando chega da rede
+      frameBuilder: (c, child, frame, sync) => sync || frame == null
+          ? child
+          : TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 350),
+              child: child,
+              builder: (_, t, img) => Opacity(opacity: t, child: img),
+            ),
       loadingBuilder: (c, child, p) => p == null ? child : widget.fallback(c),
     );
   }

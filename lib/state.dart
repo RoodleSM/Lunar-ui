@@ -59,14 +59,56 @@ class AppState extends ChangeNotifier {
 
   static const _placeholder = CloudItem('Lunar', '', '0');
 
-  /// Tudo o que o app conhece: biblioteca da conta + jogos gratuitos da Loja (sem repetir).
-  List<CloudItem> get _pool {
+  /// O mesmo jogo aparece uma vez por loja no catálogo: fica só o primeiro de cada título.
+  static final Map<String, String> _keys = {}; // memória: esta lista é refeita a cada redesenho
+  static String _key(String title) => _keys[title] ??= _normTitle(title.replaceAll(RegExp(r'\([^)]*\)'), ''));
+
+  List<CloudItem> _unique(Iterable<CloudItem> list) {
     final seen = <String>{};
     return [
-      for (final g in [...all, ...freeGames, ...catalog])
-        if (seen.add(g.id)) g
+      for (final g in list)
+        if (seen.add(_key(g.title))) _withArt(g)
     ];
   }
+
+  Map<String, List<String>> _art = {}; // título -> [capa, banner] oficiais da NVIDIA
+  bool _artLoading = false;
+
+  CloudItem _withArt(CloudItem g) {
+    final a = _art[_normTitle(g.title)];
+    if (a == null || g.steamId != null || g.cover.isNotEmpty) return g;
+    return CloudItem(g.title, a[0], g.appId, g.genre, g.gfnId, a[1]);
+  }
+
+  /// Capas dos jogos que não vêm da Steam (Fortnite, Rocket League...). Uma vez por dia.
+  Future<void> refreshArt() async {
+    if (_artLoading || !loggedIn) return;
+    final last = _p.getInt('art_ts') ?? 0;
+    if (_art.isNotEmpty && DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 24).inMilliseconds) return;
+    _artLoading = true;
+    try {
+      final r = await Gfn.covers().timeout(const Duration(seconds: 120));
+      final m = _parseArt(r);
+      if (m.isNotEmpty) {
+        _art = m;
+        await _p.setString('art_v1', jsonEncode(r));
+        await _p.setInt('art_ts', DateTime.now().millisecondsSinceEpoch);
+        notifyListeners();
+      }
+    } catch (_) {
+      // sem rede: ficam os cartões com o título
+    } finally {
+      _artLoading = false;
+    }
+  }
+
+  Map<String, List<String>> _parseArt(Map<String, dynamic> r) => {
+        for (final e in (r['games'] as List? ?? const []))
+          if (e is Map) _normTitle('${e['title']}'): ['${e['cover']}', '${e['banner']}']
+      };
+
+  /// Tudo o que o app conhece: biblioteca da conta + jogos gratuitos da Loja (sem repetir).
+  List<CloudItem> get _pool => _unique([...all, ...freeGames, ...catalog]);
 
   /// Jogo em "Destaque da Semana" (Fortnite se existir; senão o primeiro).
   CloudItem get highlight {
@@ -116,6 +158,9 @@ class AppState extends ChangeNotifier {
     }
     touchMouse = _p.getBool('touchMouse') ?? true;
     favs = {...(_p.getStringList('favs_gfn') ?? <String>[])};
+    try {
+      _art = _parseArt(Map<String, dynamic>.from(jsonDecode(_p.getString('art_v1') ?? '{}') as Map));
+    } catch (_) {}
     all = Catalog.decode(_p.getString('library_gfn_v1')); // só os jogos da Steam/Epic da conta
     freeGames = Catalog.decode(_p.getString('free_gfn_v1')); // gratuitos da Loja (última lista baixada)
     catalog = Catalog.decode(_p.getString('catalog_gfn_all_v1')); // catálogo completo (última lista baixada)
@@ -168,7 +213,7 @@ class AppState extends ChangeNotifier {
 
   /// Lista da aba Loja: os jogos gratuitos do GeForce NOW (ou o catálogo todo, em "Todos"), com a pesquisa.
   List<CloudItem> get store {
-    final src = storeAll ? catalog : freeGames;
+    final src = _unique(storeAll ? catalog : freeGames);
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return src;
     return src.where((g) => g.title.toLowerCase().contains(q)).toList();
@@ -203,11 +248,7 @@ class AppState extends ChangeNotifier {
     }
 
     final free = [...freeGames]..sort((a, b) => rank(a).compareTo(rank(b)));
-    final seen = <String>{};
-    return [
-      for (final g in [...myGames, ...all, ...free])
-        if (seen.add(g.id)) g
-    ];
+    return _unique([...myGames, ...all, ...free]);
   }
 
   /// Jogos da fileira grande da tela principal.
@@ -223,6 +264,7 @@ class AppState extends ChangeNotifier {
   /// Baixa a biblioteca da conta (só jogos que a pessoa possui na Steam e na Epic Games e que o
   /// GeForce NOW reconhece). No máximo a cada 1 h, ou sempre com force.
   Future<void> refreshCatalog({bool force = false}) async {
+    refreshArt();
     refreshFree(force: force); // a lista da Loja é pública e baixa em paralelo
     if (catalogLoading || !loggedIn) return;
     final last = _p.getInt('library_gfn_ts1') ?? 0;

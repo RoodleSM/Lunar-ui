@@ -177,7 +177,11 @@ class _PadFocusState extends State<PadFocus> {
           final show = (_focused && on) || _hover;
           final inner = widget.builder != null ? widget.builder!(context, show) : widget.child!;
           if (!widget.ring) return inner;
-          return AnimatedContainer(
+          return AnimatedScale(
+              scale: show ? 1.04 : 1,
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              child: AnimatedContainer(
             duration: const Duration(milliseconds: 110),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.radius),
@@ -188,7 +192,7 @@ class _PadFocusState extends State<PadFocus> {
               border: Border.all(color: show ? _ringCol : Colors.transparent, width: 2.4),
             ),
             child: inner,
-          );
+          ));
         },
       ),
     ));

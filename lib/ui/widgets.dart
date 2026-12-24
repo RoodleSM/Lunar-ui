@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'motion.dart';
 import '../theme.dart';
 import '../widgets/pad_nav.dart';
 
@@ -22,22 +24,28 @@ class Tap extends StatelessWidget {
     this.ring = true,
   });
 
+  void _tap() {
+    HapticFeedback.selectionClick();
+    onTap();
+  }
+
   @override
-  Widget build(BuildContext context) => PadFocus(
+  Widget build(BuildContext context) => PressScale(
+          child: PadFocus(
         radius: radius,
         autofocus: autofocus,
         ring: ring,
-        onActivate: onTap,
+        onActivate: _tap,
         onY: onLongPress,
         onFocusChange: onHighlight,
         onHover: onHighlight,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onTap,
+          onTap: _tap,
           onLongPress: onLongPress,
           child: child,
         ),
-      );
+      ));
 }
 
 BoxDecoration cardBox([double radius = 18]) => BoxDecoration(
@@ -93,17 +101,33 @@ class LunarButton extends StatelessWidget {
 }
 
 /// A lua com nuvens (assets/img/wallpaper.png), posicionada como no desenho de 1672 x 941.
-class LunarWallpaper extends StatelessWidget {
+class LunarWallpaper extends StatefulWidget {
   final double dim; // 0 = sem escurecer
   const LunarWallpaper({super.key, this.dim = 0});
+  @override
+  State<LunarWallpaper> createState() => _LunarWallpaperState();
+}
+
+class _LunarWallpaperState extends State<LunarWallpaper> with SingleTickerProviderStateMixin {
+  late final AnimationController _drift =
+      AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final dim = widget.dim;
+    final still = MediaQuery.of(context).disableAnimations;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
-      final s = w / 1672 > h / 941 ? w / 1672 : h / 941;
+      // em telas largas a lua não cresce junto com a largura
+      final s = w / 1850 > h / 941 ? w / 1850 : h / 941;
       final right = w - 1691 * s; // telas mais altas: mantém a lua à direita
-      final left = -148 * s < right ? -148 * s : right;
+      final left = right;
       return ClipRect(
         child: ColoredBox(
           color: kBg,
@@ -113,7 +137,16 @@ class LunarWallpaper extends StatelessWidget {
               top: -194 * s,
               width: 1839 * s,
               height: 1035 * s,
-              child: Image.asset('assets/img/wallpaper.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _drift,
+                  child: Image.asset('assets/img/wallpaper.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                  builder: (_, image) {
+                    final t = still ? 0.0 : Curves.easeInOut.transform(_drift.value);
+                    return Transform.scale(scale: 1 + 0.035 * t, alignment: const Alignment(0.3, 0), child: image);
+                  },
+                ),
+              ),
             ),
             // escurece a esquerda (texto) e a base (loja)
             const Positioned.fill(
@@ -190,7 +223,7 @@ class LunarPage extends StatelessWidget {
 
 /// Janela de opções (menu "...", perfil, painéis), navegável por controle.
 Future<void> showLunarMenu(BuildContext context, String title, List<(IconData, String, VoidCallback?)> items) {
-  return showDialog<void>(
+  return showLunarDialog<void>(
     context: context,
     builder: (ctx) => Dialog(
       backgroundColor: kCard,

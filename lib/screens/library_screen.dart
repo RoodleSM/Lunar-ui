@@ -4,6 +4,7 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/cover.dart';
+import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'details.dart';
 
@@ -157,7 +158,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         childAspectRatio: 2 / 3,
                       ),
                       itemCount: list.length,
-                      itemBuilder: (_, i) => _game(s, list[i], i == 0),
+                      itemBuilder: (_, i) =>
+                          Appear(delay: i < 18 ? i * 30 : 0, child: _game(s, list[i], i == 0)),
                     ),
             ),
           ]),
