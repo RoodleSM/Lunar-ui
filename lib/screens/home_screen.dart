@@ -30,6 +30,8 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime _now = DateTime.now();
   Map<String, dynamic> _storage = const {};
   Timer? _clock;
+  Timer? _rotation;
+  int _storeTurn = 0; // muda a cada minuto e troca os jogos da Lunar Store
 
   AppState get _s => widget.state;
 
@@ -41,6 +43,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final n = DateTime.now();
       if (n.minute != _now.minute && mounted) setState(() => _now = n);
     });
+    _rotation = Timer.periodic(const Duration(minutes: 1), (_) {
+      // não troca com outra tela por cima (inclusive durante o jogo)
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) setState(() => _storeTurn++);
+    });
     Gfn.storage().then((v) {
       if (mounted) setState(() => _storage = v);
     }).catchError((_) {});
@@ -49,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _clock?.cancel();
+    _rotation?.cancel();
     super.dispose();
   }
 
@@ -238,7 +245,13 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 290,
             height: 136,
             decoration: cardBox(16),
-            child: ClipRRect(borderRadius: BorderRadius.circular(15), child: BannerArt(g)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 600),
+                child: SizedBox.expand(key: ValueKey(g.id), child: BannerArt(g)),
+              ),
+            ),
           ),
         ),
       );
@@ -269,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Widget> _games() {
     final games = _s.homeGames;
-    final store = _s.storeShowcase;
+    final store = _s.storeShowcase(_storeTurn);
     final used = (_storage['used'] as num?)?.toDouble() ?? 0;
     final total = (_storage['total'] as num?)?.toDouble() ?? 0;
     String gb(double b) => (b / 1e9).toStringAsFixed(0);

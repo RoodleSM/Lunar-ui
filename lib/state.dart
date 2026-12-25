@@ -332,11 +332,14 @@ class AppState extends ChangeNotifier {
   /// Jogos da fileira grande da tela principal.
   List<CloudItem> get homeGames => _suggested.take(6).toList();
 
-  /// Três jogos da Lunar Store: os primeiros que não estão na fileira de cima (ou os que houver).
-  List<CloudItem> get storeShowcase {
+  /// Três jogos da Lunar Store. A cada [turn] mostra os três seguintes entre os gratuitos que
+  /// não estão na fileira de cima, voltando ao começo quando a lista acaba.
+  List<CloudItem> storeShowcase(int turn) {
     final top = homeGames.map((g) => g.id).toSet();
-    final rest = _suggested.where((g) => !top.contains(g.id) && isFree(g)).take(3).toList();
-    return rest.length == 3 ? rest : _suggested.take(3).toList();
+    var pool = _suggested.where((g) => !top.contains(g.id) && isFree(g)).toList();
+    if (pool.length < 3) pool = _suggested;
+    if (pool.length <= 3) return pool;
+    return [for (var i = 0; i < 3; i++) pool[(turn * 3 + i) % pool.length]];
   }
 
   /// Baixa a biblioteca da conta (só jogos que a pessoa possui na Steam e na Epic Games e que o
