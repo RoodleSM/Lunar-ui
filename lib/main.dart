@@ -48,6 +48,12 @@ Future<void> main() async {
   await state.load();
   state.refreshCatalog(); // baixa o catálogo do GeForce NOW em segundo plano
   Notices.instance.start(); // sem await: não atrasa a abertura
+  state.onSessionLost = () => padNavKey.currentState?.popUntil((r) => r.isFirst);
+  // ao voltar para o app, confere o login (e a biblioteca, se já passou 1 h)
+  AppLifecycleListener(onResume: () {
+    state.checkSession();
+    state.refreshCatalog();
+  });
   runApp(LunarApp(state: state));
 }
 

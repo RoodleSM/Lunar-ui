@@ -249,6 +249,25 @@ class AppState extends ChangeNotifier {
     _p.setString('profile_time', jsonEncode(playSeconds));
   }
 
+  void Function()? onSessionLost; // fecha as telas abertas quando o login cai
+
+  /// Se o login da NVIDIA caiu, volta para a tela de entrada (mantém favoritos e histórico).
+  Future<void> checkSession() async {
+    if (!loggedIn) return;
+    try {
+      final a = await Gfn.authState();
+      if (a['loggedIn'] == true) return;
+    } catch (_) {
+      return; // sem resposta: não desconecta por isso
+    }
+    loggedIn = false;
+    hasStore = null;
+    _gen++;
+    await _p.setBool('gfn_loggedIn', false);
+    onSessionLost?.call();
+    notifyListeners();
+  }
+
   Future<void> setLoggedIn(bool v, {String name = ''}) async {
     loggedIn = v;
     userName = v ? name : '';
@@ -310,23 +329,22 @@ class AppState extends ChangeNotifier {
   bool isFav(CloudItem g) => favs.contains(g.id);
   List<CloudItem> get favorites => _pool.where(isFav).toList();
 
-  /// Biblioteca: favoritos + jogos já abertos (os abertos há pouco primeiro).
+  /// Biblioteca das contas conectadas. Os jogados aqui vêm primeiro (o mais recente na frente);
+  /// o resto segue a ordem da NVIDIA (último jogado, depois adicionado).
   List<CloudItem> get myGames {
-    final l = _pool.where((g) => isFav(g) || (played[g.title] ?? 0) > 0).toList();
-    l.sort((a, b) {
-      final c = (played[b.title] ?? 0).compareTo(played[a.title] ?? 0);
-      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    });
-    return l;
+    final games = _unique(all);
+    final order = List.generate(games.length, (i) => i)
+      ..sort((a, b) {
+        final c = (played[games[b].title] ?? 0).compareTo(played[games[a].title] ?? 0);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    return [for (final i in order) games[i]];
   }
 
   int get libraryCount => myGames.length;
 
   /// Lista da aba Biblioteca (com o filtro Todos / Favoritos).
-  List<CloudItem> get library {
-    final l = myGames;
-    return chip == 1 ? l.where(isFav).toList() : l;
-  }
+  List<CloudItem> get library => chip == 1 ? favorites : myGames;
 
   /// Lista da aba Loja: os jogos gratuitos do GeForce NOW (ou o catálogo todo, em "Todos"), com a pesquisa.
   List<CloudItem> get store {
@@ -368,17 +386,8 @@ class AppState extends ChangeNotifier {
     return _unique([...myGames, ...all, ...free]);
   }
 
-  /// Fileira da tela principal: só a biblioteca das contas conectadas. Os jogados aqui vêm primeiro
-  /// (o mais recente na frente); o resto segue a ordem da NVIDIA (último jogado, depois adicionado).
-  List<CloudItem> get homeGames {
-    final games = _unique(all);
-    final order = List.generate(games.length, (i) => i)
-      ..sort((a, b) {
-        final c = (played[games[b].title] ?? 0).compareTo(played[games[a].title] ?? 0);
-        return c != 0 ? c : a.compareTo(b);
-      });
-    return [for (final i in order.take(6)) games[i]];
-  }
+  /// Fileira da tela principal: os 6 primeiros da biblioteca.
+  List<CloudItem> get homeGames => myGames.take(6).toList();
 
   /// Três jogos da Lunar Store. A cada [turn] mostra os três seguintes entre os gratuitos que
   /// não estão na fileira de cima, voltando ao começo quando a lista acaba.
@@ -420,6 +429,7 @@ class AppState extends ChangeNotifier {
       // sem internet ou NVIDIA fora do ar: fica a lista que já havia
       final m = e is PlatformException ? (e.message ?? e.code) : e.toString();
       libraryError = m.length > 160 ? '${m.substring(0, 160)}…' : m;
+      if (e is PlatformException && e.code == 'auth') checkSession();
     } finally {
       catalogLoading = false;
       notifyListeners();
