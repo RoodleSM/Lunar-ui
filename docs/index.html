@@ -1,1 +1,36 @@
-
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Lunar: atendimento</title>
+<style>body{background:#05060a;color:#fff;font:16px system-ui;margin:0 auto;max-width:720px;padding:16px}
+button,input{font:inherit;background:#11131c;color:#fff;border:1px solid #333;border-radius:10px;padding:10px}
+#list button{display:block;width:100%;text-align:left;margin:4px 0}
+#chat{height:45vh;overflow:auto;border:1px solid #333;border-radius:12px;padding:10px;margin:10px 0}
+p.m{background:#252836;padding:8px 12px;border-radius:12px;white-space:pre-wrap}p.agent{background:#0a84ff;margin-left:20%}
+form{display:flex;gap:8px}input{flex:1;min-width:0}</style></head><body>
+<h1>Atendimento</h1><button id="login">Entrar com Google</button><div id="st"></div>
+<div id="list"></div><h3 id="who"></h3><div id="chat"></div>
+<form id="f"><input id="t" maxlength="1000" placeholder="Responder"><button>Enviar</button></form>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
+import {getFirestore,collection,doc,query,orderBy,onSnapshot,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyCFhJAkV1NR2tHzxAYCxz0PWQ3WwMmbsB4',authDomain:'lunar-suporte.firebaseapp.com',projectId:'lunar-suporte'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+let cur,off,first=true;
+$('login').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>$('st').textContent='Erro no login: '+e.code);
+function open(id,name){cur=id;off&&off();$('who').textContent=name;
+ off=onSnapshot(query(collection(db,'chats',id,'msgs'),orderBy('at')),s=>{$('chat').textContent='';
+  s.forEach(d=>{const p=document.createElement('p');p.className='m '+d.data().from;p.textContent=d.data().text;$('chat').append(p)});
+  $('chat').scrollTop=1e9})}
+onAuthStateChanged(auth,u=>{if(!u)return;$('login').hidden=true;
+ onSnapshot(query(collection(db,'chats'),orderBy('at','desc')),s=>{$('list').textContent='';
+  s.forEach(d=>{const b=document.createElement('button');b.textContent=d.data().name+': '+d.data().last;b.onclick=()=>open(d.id,d.data().name);$('list').append(b)});
+  $('st').textContent=s.empty?'Nenhum chamado ainda.':'';
+  if(!first&&!s.metadata.hasPendingWrites)document.title='(novo) Lunar: atendimento';first=false},
+  ()=>$('st').textContent='Essa conta não tem permissão para atender.')});
+onfocus=()=>document.title='Lunar: atendimento';
+$('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!text||!cur)return;$('t').value='';
+ const b=writeBatch(db);
+ b.set(doc(collection(db,'chats',cur,'msgs')),{text,from:'agent',at:serverTimestamp()});
+ b.update(doc(db,'chats',cur),{last:text,at:serverTimestamp()});
+ try{await b.commit()}catch(x){$('t').value=text;$('st').textContent='Não foi possível enviar.'}};
+</script></body></html>
