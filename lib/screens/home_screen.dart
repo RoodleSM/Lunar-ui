@@ -12,6 +12,7 @@ import '../ui/avatar.dart';
 import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'accounts_screen.dart';
+import 'community_screen.dart';
 import 'details.dart';
 import 'library_screen.dart';
 import 'notices_screen.dart';
@@ -200,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     String two(int n) => n.toString().padLeft(2, '0');
     return [
-      Positioned(left: 64, top: 26, child: Row(children: [tab('Jogos', true, () {}), const SizedBox(width: 38), tab('Suporte', false, _support)])),
+      Positioned(left: 64, top: 26, child: Row(children: [tab('Jogos', true, () {}), const SizedBox(width: 38), tab('Suporte', false, _support), const SizedBox(width: 38), tab('Comunidade', false, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CommunityScreen(state: _s))))])),
       Positioned(
         right: 52,
         top: 24,
