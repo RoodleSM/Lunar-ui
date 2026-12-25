@@ -16,6 +16,7 @@ import 'library_screen.dart';
 import 'notices_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
+import 'support_screen.dart';
 
 /// Tela principal do Lunar. Desenhada em uma grade de 1672 x 941 (16:9) e escalada para a tela;
 /// em outras proporções a área cresce para os lados ou para baixo, sem deformar.
@@ -27,7 +28,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0; // 0 Jogos, 1 Mídia
+  int _tab = 0; // 0 Jogos, 1 Suporte
   int _sel = 0; // card selecionado da fileira grande
   DateTime _now = DateTime.now();
   Map<String, dynamic> _storage = const {};
@@ -171,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     String two(int n) => n.toString().padLeft(2, '0');
     return [
-      Positioned(left: 64, top: 26, child: Row(children: [tab(0, 'Jogos'), const SizedBox(width: 38), tab(1, 'Mídia')])),
+      Positioned(left: 64, top: 26, child: Row(children: [tab(0, 'Jogos'), const SizedBox(width: 38), tab(1, 'Suporte')])),
       Positioned(
         right: 52,
         top: 24,
@@ -444,30 +445,26 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Widget> _media() => [
-        Positioned(left: 75, top: 150, child: Text('Mídia', style: _t(54, weight: FontWeight.w800))),
-        Positioned(left: 75, top: 230, child: Text('Conteúdo de exemplo, ainda sem servidor.', style: _t(22, color: kInkSoft))),
+        Positioned(left: 75, top: 150, child: Text('Suporte', style: _t(54, weight: FontWeight.w800))),
+        Positioned(left: 75, top: 230, child: Text('Fale com a nossa equipe.', style: _t(22, color: kInkSoft))),
         Positioned(
           left: 75,
           top: 300,
-          child: Row(children: [
-            for (var i = 0; i < sampleMedia.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 18),
-                child: Appear(delay: i * 70, child: Tap(
-                  radius: 18,
-                  autofocus: i == 0,
-                  onTap: () => ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text('${sampleMedia[i]}: em breve.'))),
-                  child: Container(
-                    width: 300,
-                    height: 200,
-                    alignment: Alignment.center,
-                    decoration: cardBox(18),
-                    child: Text(sampleMedia[i], style: _t(24, weight: FontWeight.w700)),
-                  ),
-                )),
+          child: Appear(
+            delay: 0,
+            child: Tap(
+              radius: 18,
+              autofocus: true,
+              onTap: () => _push(SupportScreen(state: _s)),
+              child: Container(
+                width: 420,
+                height: 200,
+                alignment: Alignment.center,
+                decoration: cardBox(18),
+                child: Text('Chamar suporte', style: _t(30, weight: FontWeight.w700)),
               ),
-          ]),
+            ),
+          ),
         ),
       ];
 }
