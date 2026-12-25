@@ -48,7 +48,8 @@ class Notices extends ChangeNotifier {
 
   Future<void> start() async {
     if (_timer != null) return;
-    _timer = Timer.periodic(const Duration(minutes: 5), (_) => refresh());
+    // avisos a cada minuto; atualizações a cada 5 (a API do GitHub limita as consultas por hora)
+    _timer = Timer.periodic(const Duration(minutes: 1), (t) => t.tick % 5 == 0 ? refresh() : _refreshCustom());
     try {
       final p = _p = await SharedPreferences.getInstance();
       _read = (p.getStringList('notices_read') ?? const <String>[]).toSet();
@@ -67,6 +68,12 @@ class Notices extends ChangeNotifier {
     notifyListeners();
     await Future.wait([_checkCustom(), _checkPatch(), _checkApk()]);
     checking = false;
+    notifyListeners();
+  }
+
+  Future<void> _refreshCustom() async {
+    if (checking || inGame) return;
+    await _checkCustom();
     notifyListeners();
   }
 
