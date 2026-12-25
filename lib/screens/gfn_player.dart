@@ -38,6 +38,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   String? _diag; // linha de diagnóstico da sessão (status, fila, etapa)
   String? _error;
   bool _connected = false;
+  final Stopwatch _playing = Stopwatch(); // tempo com o jogo conectado
   bool _menu = false;
   bool _showStats = false;
   bool _padEdit = false; // editor de HUD do controle na tela
@@ -68,6 +69,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
 
   @override
   void dispose() {
+    if (_playing.elapsed > Duration.zero) _s.addSession(widget.item, _playing.elapsed);
     _sub?.cancel();
     _menuSub?.cancel();
     _pipSub?.cancel();
@@ -120,11 +122,13 @@ class _GfnPlayerState extends State<GfnPlayer> {
       case 'state':
         final st = (d['state'] ?? '').toString();
         if (st == 'connected') {
+          _playing.start();
           setState(() {
             _connected = true;
             _queue = null;
           });
         } else if (st == 'closed') {
+          _playing.stop();
           setState(() => _error = _connected
               ? 'A conexão com o jogo foi encerrada.'
               : 'O servidor encerrou a conexão (${d['message'] ?? ''}).');

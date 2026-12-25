@@ -7,11 +7,12 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/art.dart';
+import '../ui/avatar.dart';
 import '../ui/motion.dart';
 import '../ui/widgets.dart';
-import 'accounts_screen.dart';
 import 'details.dart';
 import 'library_screen.dart';
+import 'profile_screen.dart';
 import 'settings_screen.dart';
 
 /// Tela principal do Lunar. Desenhada em uma grade de 1672 x 941 (16:9) e escalada para a tela;
@@ -76,20 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
-  void _profile() => showLunarMenu(context, _s.userName.isEmpty ? 'Conta NVIDIA' : _s.userName, [
-        (Icons.sports_esports_outlined, 'Contas de jogos', () => _push(const AccountsScreen())),
-        (Icons.settings_rounded, 'Configurações', _settings),
-        (
-          Icons.logout_rounded,
-          'Sair da conta',
-          () async {
-            try {
-              await Gfn.logout();
-            } catch (_) {}
-            await _s.setLoggedIn(false);
-          }
-        ),
-      ]);
+  void _profile() => _push(ProfileScreen(state: _s));
 
   KeyEventResult _key(FocusNode n, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
@@ -173,7 +161,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
     String two(int n) => n.toString().padLeft(2, '0');
-    final initial = _s.userName.trim().isEmpty ? '?' : _s.userName.trim()[0].toUpperCase();
     return [
       Positioned(left: 64, top: 26, child: Row(children: [tab(0, 'Jogos'), const SizedBox(width: 38), tab(1, 'Mídia')])),
       Positioned(
@@ -190,8 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Tap(
               radius: 30,
               onTap: _profile,
-              child: CircleAvatar(
-                  radius: 22, backgroundColor: kAccent, child: Text(initial, style: _t(20, weight: FontWeight.w700))),
+              child: LunarAvatar(state: _s),
             ),
           ),
           const SizedBox(width: 66),

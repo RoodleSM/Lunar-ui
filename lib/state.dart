@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +43,16 @@ class AppState extends ChangeNotifier {
   // Conta NVIDIA
   bool loggedIn = false;
   String userName = '';
+
+  // Perfil (salvo neste aparelho)
+  String nickname = '';
+  String bio = '';
+  int status = 0; // índice de kStatusNames
+  int avatarColor = 0;
+  Uint8List? photoBytes;
+  int sessions = 0;
+  Map<String, int> playSeconds = {}; // título -> segundos com o jogo conectado
+  DateTime profileSince = DateTime.now();
 
   int chip = 0;
   String query = '';
@@ -164,6 +175,7 @@ class AppState extends ChangeNotifier {
     all = Catalog.decode(_p.getString('library_gfn_v1')); // só os jogos da Steam/Epic da conta
     freeGames = Catalog.decode(_p.getString('free_gfn_v1')); // gratuitos da Loja (última lista baixada)
     catalog = Catalog.decode(_p.getString('catalog_gfn_all_v1')); // catálogo completo (última lista baixada)
+    _loadProfile();
     final raw = _p.getString('played_gfn');
     if (raw != null) {
       try {
@@ -172,6 +184,72 @@ class AppState extends ChangeNotifier {
         played = {};
       }
     }
+  }
+
+  void _loadProfile() {
+    nickname = _p.getString('profile_name') ?? '';
+    bio = _p.getString('profile_bio') ?? '';
+    status = _cl(_p.getInt('profile_status') ?? 0, 3);
+    avatarColor = _cl(_p.getInt('profile_color') ?? 0, 5);
+    sessions = _p.getInt('profile_sessions') ?? 0;
+    try {
+      final ph = _p.getString('profile_photo');
+      photoBytes = ph == null ? null : base64Decode(ph);
+      playSeconds = (jsonDecode(_p.getString('profile_time') ?? '{}') as Map)
+          .map((k, v) => MapEntry(k as String, (v as num).toInt()));
+    } catch (_) {}
+    final since = _p.getInt('profile_since');
+    if (since == null) {
+      _p.setInt('profile_since', profileSince.millisecondsSinceEpoch);
+    } else {
+      profileSince = DateTime.fromMillisecondsSinceEpoch(since);
+    }
+  }
+
+  String get displayName =>
+      nickname.isNotEmpty ? nickname : (userName.trim().isNotEmpty ? userName.trim() : 'Jogador');
+
+  int get totalPlaySeconds => playSeconds.values.fold(0, (a, b) => a + b);
+  int playSecondsOf(CloudItem g) => playSeconds[g.title] ?? 0;
+
+  /// Jogos abertos, do mais recente para o mais antigo.
+  List<CloudItem> get recentGames {
+    final l = _pool.where((g) => (played[g.title] ?? 0) > 0).toList()
+      ..sort((a, b) => played[b.title]!.compareTo(played[a.title]!));
+    return l.take(12).toList();
+  }
+
+  void saveProfile(String name, String newBio, int newStatus) {
+    nickname = name.trim();
+    bio = newBio.trim();
+    status = _cl(newStatus, 3);
+    _p.setString('profile_name', nickname);
+    _p.setString('profile_bio', bio);
+    _p.setInt('profile_status', status);
+    notifyListeners();
+  }
+
+  void setPhoto(Uint8List bytes) {
+    photoBytes = bytes;
+    _p.setString('profile_photo', base64Encode(bytes));
+    notifyListeners();
+  }
+
+  /// Volta ao avatar com a inicial, na cor escolhida.
+  void setAvatarColor(int c) {
+    avatarColor = c;
+    photoBytes = null;
+    _p.setInt('profile_color', c);
+    _p.remove('profile_photo');
+    notifyListeners();
+  }
+
+  /// Fim de uma sessão em que o jogo chegou a conectar.
+  void addSession(CloudItem g, Duration time) {
+    sessions++;
+    playSeconds[g.title] = playSecondsOf(g) + time.inSeconds;
+    _p.setInt('profile_sessions', sessions);
+    _p.setString('profile_time', jsonEncode(playSeconds));
   }
 
   Future<void> setLoggedIn(bool v, {String name = ''}) async {
