@@ -9,6 +9,9 @@ import 'models.dart';
 
 const kChips = ['Todos', 'Favoritos'];
 
+/// O que a fileira da tela principal mostra.
+enum LibraryStatus { loading, noAccount, empty, error, ready }
+
 /// Texto sem acentos de marca e pontuação, para comparar títulos de jogos.
 String _normTitle(String t) =>
     t.toLowerCase().replaceAll(RegExp(r'[™®©]'), '').replaceAll(RegExp(r'[^a-z0-9]+'), '');
@@ -67,8 +70,9 @@ class AppState extends ChangeNotifier {
   bool catalogLoading = false;
   bool freeLoading = false;
   String? libraryError; // motivo de a biblioteca não ter carregado (aparece na tela vazia)
-
-  static const _placeholder = CloudItem('Lunar', '', '0');
+  bool? hasStore; // há Steam/Epic conectada? null = ainda não se sabe
+  int _gen = 0; // muda na troca de conta: resposta antiga que chegar depois é descartada
+  bool _again = false; // pediram para recarregar enquanto já carregava
 
   /// O mesmo jogo aparece uma vez por loja no catálogo: fica só o primeiro de cada título.
   static final Map<String, String> _keys = {}; // memória: esta lista é refeita a cada redesenho
@@ -121,25 +125,18 @@ class AppState extends ChangeNotifier {
   /// Tudo o que o app conhece: biblioteca da conta + jogos gratuitos da Loja (sem repetir).
   List<CloudItem> get _pool => _unique([...all, ...freeGames, ...catalog]);
 
-  /// Jogo em "Destaque da Semana" (Fortnite se existir; senão o primeiro).
-  CloudItem get highlight {
-    final pool = _pool;
-    if (pool.isEmpty) return _placeholder;
-    return pool.firstWhere((g) => g.title.toLowerCase() == 'fortnite', orElse: () => pool.first);
+  /// Último jogo jogado (ou o primeiro da biblioteca), para o "Jogar agora". null = sem jogos.
+  CloudItem? get quickPlay {
+    final games = homeGames;
+    return games.isEmpty ? null : games.first;
   }
 
-  /// Botão do meio da barra: o último jogo aberto; sem histórico, o destaque.
-  CloudItem get quickPlay {
-    CloudItem? best;
-    var t = 0;
-    for (final g in _pool) {
-      final v = played[g.title] ?? 0;
-      if (v > t) {
-        t = v;
-        best = g;
-      }
-    }
-    return best ?? highlight;
+  LibraryStatus get libraryStatus {
+    if (all.isNotEmpty) return LibraryStatus.ready;
+    if (catalogLoading) return LibraryStatus.loading;
+    if (hasStore == false) return LibraryStatus.noAccount;
+    if (libraryError != null) return LibraryStatus.error;
+    return LibraryStatus.empty;
   }
 
   Future<void> load() async {
@@ -262,10 +259,52 @@ class AppState extends ChangeNotifier {
       refreshCatalog(force: true); // busca a biblioteca da conta que acabou de entrar
       return;
     }
-    all = [];
-    await _p.remove('library_gfn_v1');
-    await _p.remove('library_gfn_ts1');
+    _gen++;
+    _again = false;
+    hasStore = null;
+    libraryError = null;
+    await _p.remove('accounts_sig');
+    await _clearLibrary();
     notifyListeners();
+  }
+
+  /// Apaga a biblioteca guardada e o histórico dos jogos dela (eram da conta anterior).
+  Future<void> _clearLibrary() async {
+    for (final g in all) {
+      played.remove(g.title);
+    }
+    all = [];
+    await _p.setString('played_gfn', jsonEncode(played));
+    await _p.remove('library_gfn_v1');
+    await _p.remove('library_gfn_ts2');
+  }
+
+  /// Consulta as lojas ligadas. Devolve true se mudou desde a última vez (conectou, trocou ou saiu).
+  Future<bool> _checkAccounts(int gen) async {
+    try {
+      final r = await Gfn.accountsList().timeout(const Duration(seconds: 30));
+      if (gen != _gen) return false;
+      final linked = [
+        for (final a in (r['accounts'] as List? ?? const []))
+          if (a is Map && a['connected'] == true && a['expired'] != true) '${a['provider']}:${a['displayName']}'
+      ];
+      hasStore = linked.isNotEmpty;
+      final sig = linked.join('|');
+      final old = _p.getString('accounts_sig');
+      if (old == sig) return false;
+      if (old != null) await _clearLibrary();
+      await _p.setString('accounts_sig', sig);
+      return true;
+    } catch (_) {
+      return false; // sem rede: fica o que já se sabia
+    }
+  }
+
+  /// Chamado pela tela de contas depois de conectar, sincronizar ou desconectar.
+  void accountsChanged() {
+    refreshCatalog(force: true);
+    // a NVIDIA leva alguns segundos para atualizar a biblioteca: confere de novo
+    Future.delayed(const Duration(seconds: 20), () => refreshCatalog(force: true));
   }
 
   bool isFav(CloudItem g) => favs.contains(g.id);
@@ -329,8 +368,17 @@ class AppState extends ChangeNotifier {
     return _unique([...myGames, ...all, ...free]);
   }
 
-  /// Jogos da fileira grande da tela principal.
-  List<CloudItem> get homeGames => _suggested.take(6).toList();
+  /// Fileira da tela principal: só a biblioteca das contas conectadas. Os jogados aqui vêm primeiro
+  /// (o mais recente na frente); o resto segue a ordem da NVIDIA (último jogado, depois adicionado).
+  List<CloudItem> get homeGames {
+    final games = _unique(all);
+    final order = List.generate(games.length, (i) => i)
+      ..sort((a, b) {
+        final c = (played[games[b].title] ?? 0).compareTo(played[games[a].title] ?? 0);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    return [for (final i in order.take(6)) games[i]];
+  }
 
   /// Três jogos da Lunar Store. A cada [turn] mostra os três seguintes entre os gratuitos que
   /// não estão na fileira de cima, voltando ao começo quando a lista acaba.
@@ -343,23 +391,31 @@ class AppState extends ChangeNotifier {
   }
 
   /// Baixa a biblioteca da conta (só jogos que a pessoa possui na Steam e na Epic Games e que o
-  /// GeForce NOW reconhece). No máximo a cada 1 h, ou sempre com force.
+  /// GeForce NOW reconhece). No máximo a cada 1 h, ou quando as contas mudam, ou com force.
   Future<void> refreshCatalog({bool force = false}) async {
     refreshArt();
     refreshFree(force: force); // a lista da Loja é pública e baixa em paralelo
-    if (catalogLoading || !loggedIn) return;
-    final last = _p.getInt('library_gfn_ts1') ?? 0;
-    final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 1).inMilliseconds;
-    if (!force && fresh) return;
+    if (!loggedIn) return;
+    if (catalogLoading) {
+      if (force) _again = true;
+      return;
+    }
     catalogLoading = true;
     notifyListeners();
+    final gen = _gen;
     try {
+      final changed = await _checkAccounts(gen);
+      if (gen != _gen) return;
+      final last = _p.getInt('library_gfn_ts2') ?? 0;
+      final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 1).inMilliseconds;
+      if (!force && !changed && fresh && all.isNotEmpty) return;
       final r = await Gfn.library().timeout(const Duration(seconds: 90));
+      if (gen != _gen) return;
       final lib = Catalog.fromLibrary(r);
       libraryError = null;
       all = lib; // vazio também vale: conta sem jogos sincronizados ou lojas desconectadas
       await _p.setString('library_gfn_v1', Catalog.encode(lib));
-      await _p.setInt('library_gfn_ts1', DateTime.now().millisecondsSinceEpoch);
+      await _p.setInt('library_gfn_ts2', DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
       // sem internet ou NVIDIA fora do ar: fica a lista que já havia
       final m = e is PlatformException ? (e.message ?? e.code) : e.toString();
@@ -367,6 +423,10 @@ class AppState extends ChangeNotifier {
     } finally {
       catalogLoading = false;
       notifyListeners();
+      if (_again) {
+        _again = false;
+        refreshCatalog(force: true);
+      }
     }
   }
 
