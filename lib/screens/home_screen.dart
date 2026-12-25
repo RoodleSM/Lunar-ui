@@ -28,7 +28,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0; // 0 Jogos, 1 Suporte
   int _sel = 0; // card selecionado da fileira grande
   DateTime _now = DateTime.now();
   Map<String, dynamic> _storage = const {};
@@ -87,13 +86,15 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
+  void _support() => showSupport(context, _s);
+
   void _profile() => _push(ProfileScreen(state: _s));
 
   KeyEventResult _key(FocusNode n, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.gameButtonLeft1 || k == LogicalKeyboardKey.gameButtonRight1) {
-      setState(() => _tab = k == LogicalKeyboardKey.gameButtonLeft1 ? 0 : 1);
+      if (k == LogicalKeyboardKey.gameButtonRight1) _support();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.gameButtonX) {
@@ -125,10 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
                       child: Stack(children: [
                         Positioned.fill(
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 260),
-                            child: Stack(key: ValueKey(_tab), children: _tab == 0 ? _games() : _media()),
-                          ),
+                          child: Stack(children: _games()),
                         ),
                         ..._header(),
                       ]),
@@ -147,17 +145,15 @@ class _HomeScreenState extends State<HomeScreen> {
       TextStyle(fontSize: size, color: color, fontWeight: weight, height: height);
 
   List<Widget> _header() {
-    Widget tab(int i, String label) => Tap(
+    Widget tab(String label, bool on, VoidCallback f) => Tap(
           radius: 10,
-          onTap: () => setState(() => _tab = i),
+          onTap: f,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(label,
-                  style: _t(30,
-                      color: _tab == i ? kInk : kInkSoft, weight: _tab == i ? FontWeight.w700 : FontWeight.w500)),
+              Text(label, style: _t(30, color: on ? kInk : kInkSoft, weight: on ? FontWeight.w700 : FontWeight.w500)),
               const SizedBox(height: 4),
-              Container(width: 26, height: 3, color: _tab == i ? kInk : Colors.transparent),
+              Container(width: 26, height: 3, color: on ? kInk : Colors.transparent),
             ]),
           ),
         );
@@ -172,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     String two(int n) => n.toString().padLeft(2, '0');
     return [
-      Positioned(left: 64, top: 26, child: Row(children: [tab(0, 'Jogos'), const SizedBox(width: 38), tab(1, 'Suporte')])),
+      Positioned(left: 64, top: 26, child: Row(children: [tab('Jogos', true, () {}), const SizedBox(width: 38), tab('Suporte', false, _support)])),
       Positioned(
         right: 52,
         top: 24,
@@ -444,27 +440,4 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  List<Widget> _media() => [
-        Positioned(left: 75, top: 150, child: Text('Suporte', style: _t(54, weight: FontWeight.w800))),
-        Positioned(left: 75, top: 230, child: Text('Fale com a nossa equipe.', style: _t(22, color: kInkSoft))),
-        Positioned(
-          left: 75,
-          top: 300,
-          child: Appear(
-            delay: 0,
-            child: Tap(
-              radius: 18,
-              autofocus: true,
-              onTap: () => _push(SupportScreen(state: _s)),
-              child: Container(
-                width: 420,
-                height: 200,
-                alignment: Alignment.center,
-                decoration: cardBox(18),
-                child: Text('Chamar suporte', style: _t(30, weight: FontWeight.w700)),
-              ),
-            ),
-          ),
-        ),
-      ];
 }
