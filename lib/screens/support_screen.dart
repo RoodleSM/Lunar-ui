@@ -24,6 +24,33 @@ Future<String> _entrar() async {
   return user.uid;
 }
 
+/// Abre o chat numa barra lateral à direita, com metade da largura e a altura toda.
+/// O app continua visível à esquerda; tocar lá, no X ou em voltar fecha o painel.
+Future<void> showSupport(BuildContext context, AppState state) => showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Fechar suporte',
+      barrierColor: const Color(0x55000000),
+      transitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (context, _, __) => Align(
+        alignment: Alignment.centerRight,
+        child: FractionallySizedBox(
+          widthFactor: 0.5,
+          heightFactor: 1,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: const BoxDecoration(border: Border(left: BorderSide(color: kAccent, width: 2))),
+            child: SupportScreen(state: state),
+          ),
+        ),
+      ),
+      transitionBuilder: (context, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(0.5, 0), end: Offset.zero).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+        child: FadeTransition(opacity: animation, child: child),
+      ),
+    );
+
 class SupportScreen extends StatefulWidget {
   final AppState state;
   const SupportScreen({super.key, required this.state});
@@ -77,8 +104,22 @@ class _SupportScreenState extends State<SupportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Suporte'), backgroundColor: kCard),
+        backgroundColor: kBg,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: kCard,
+          title: const Row(children: [
+            Icon(Icons.support_agent_rounded, color: kAccent),
+            SizedBox(width: 10),
+            Text('Suporte'),
+          ]),
+          actions: [
+            IconButton(
+                tooltip: 'Fechar', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
         body: SafeArea(
+          left: false,
           child: FutureBuilder<String>(
             future: _uid,
             builder: (context, login) {
