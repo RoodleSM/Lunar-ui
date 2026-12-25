@@ -6,7 +6,7 @@ import '../gfn/gfn.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
-import '../ui/cover.dart';
+import '../ui/art.dart';
 import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'accounts_screen.dart';
@@ -205,8 +205,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _bigCard(int i, String label, Widget child, VoidCallback onTap,
       {bool small = false, VoidCallback? onLongPress}) {
     final on = _sel == i;
-    final w = on ? 188.0 : (small ? 124.0 : 148.0);
-    final h = on ? 180.0 : (small ? 126.0 : 150.0);
+    final w = on ? 184.0 : (small ? 124.0 : 150.0);
+    final h = on ? 184.0 : (small ? 126.0 : 150.0); // jogos: card quadrado
     return Padding(
       padding: const EdgeInsets.only(right: 16),
       child: Appear(
@@ -250,9 +250,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onLongPress: () => _s.toggleFav(g),
           child: Container(
             width: 290,
-            height: 170,
+            height: 136,
             decoration: cardBox(16),
-            child: Cover(g, radius: 15, wide: true),
+            child: ClipRRect(borderRadius: BorderRadius.circular(15), child: BannerArt(g)),
           ),
         ),
       );
@@ -296,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(children: [
           _bigCard(0, 'Início', const Padding(padding: EdgeInsets.all(34), child: LunarLogo()), () {}),
           for (var i = 0; i < games.length; i++)
-            _bigCard(i + 1, games[i].title, Cover(games[i], radius: 0), () => showDetails(context, _s, games[i]),
+            _bigCard(i + 1, games[i].title, SquareArt(games[i]), () => showDetails(context, _s, games[i]),
                 onLongPress: () => _s.toggleFav(games[i])),
           _bigCard(7, 'Biblioteca', const Icon(Icons.grid_view_rounded, color: kInk, size: 56), _library, small: true),
           _bigCard(8, 'Controles', const Icon(Icons.sports_esports_outlined, color: kInk, size: 64),
@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ])),
       ),
       // Lunar Store
-      Positioned(left: 64, bottom: 244, child: Text('Lunar Store', style: _t(24, weight: FontWeight.w700))),
+      Positioned(left: 64, bottom: 210, child: Text('Lunar Store', style: _t(24, weight: FontWeight.w700))),
       Positioned(
         left: 62,
         bottom: 55,
@@ -369,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => _library(store: true),
             child: Container(
               width: 276,
-              height: 170,
+              height: 136,
               padding: const EdgeInsets.symmetric(horizontal: 30),
               decoration: cardBox(16),
               child: Row(children: [
