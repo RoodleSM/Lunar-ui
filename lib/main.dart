@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'data/notices.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_gate.dart';
 import 'state.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
   final state = AppState();
   await state.load();
   state.refreshCatalog(); // baixa o catálogo do GeForce NOW em segundo plano
+  Notices.instance.start(); // sem await: não atrasa a abertura
   runApp(LunarApp(state: state));
 }
 

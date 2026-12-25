@@ -5,7 +5,7 @@ name: Atualizar app
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "avisos.json"]
   workflow_dispatch:
     inputs:
       novo_apk:
@@ -77,6 +77,7 @@ jobs:
       - name: Gerar o projeto Android
         run: |
           sed -i "s/^version: .*/version: $VERSAO/" pubspec.yaml
+          sed -i "s/^const kBuild = .*/const kBuild = $NUM;/" lib/build_info.dart
           flutter create --org com.ryzen --project-name ryzengx --platforms android .
           python3 tool/apply_android.py
           flutter pub get

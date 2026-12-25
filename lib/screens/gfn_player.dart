@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../gfn/gfn.dart';
 import '../models.dart';
 import '../state.dart';
+import '../data/notices.dart';
 import '../theme.dart';
 import '../widgets/loading_overlay.dart';
 import '../widgets/controller_pad.dart';
@@ -55,6 +56,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   void initState() {
     super.initState();
     _s.markPlayed(widget.item);
+    Notices.instance.inGame = true;
     SystemChrome.setPreferredOrientations(_s.gameOrientations);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     WakelockPlus.enable();
@@ -70,6 +72,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   @override
   void dispose() {
     if (_playing.elapsed > Duration.zero) _s.addSession(widget.item, _playing.elapsed);
+    Notices.instance.inGame = false;
     _sub?.cancel();
     _menuSub?.cancel();
     _pipSub?.cancel();

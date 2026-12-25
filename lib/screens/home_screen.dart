@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../data/notices.dart';
 import '../data/sample_data.dart';
 import '../gfn/gfn.dart';
 import '../models.dart';
@@ -12,6 +13,7 @@ import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'details.dart';
 import 'library_screen.dart';
+import 'notices_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
 
@@ -401,13 +403,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 [for (final f in sampleFriends) (Icons.person_rounded, f, null)]),
           ),
           const SizedBox(height: 8),
-          _sidePanel(
-            leading: const Icon(Icons.notifications_rounded, color: kInk, size: 30),
-            title: 'Notificações',
-            below: Text('${sampleNotifications.length} novas', style: _t(14, color: kInkSoft)),
-            trailing: Container(width: 16, height: 16, decoration: const BoxDecoration(color: kAccent, shape: BoxShape.circle)),
-            onTap: () => showLunarMenu(context, 'Notificações (exemplo)',
-                [for (final n in sampleNotifications) (Icons.notifications_none_rounded, n, null)]),
+          ListenableBuilder(
+            listenable: Notices.instance,
+            builder: (context, _) {
+              final n = Notices.instance.unread;
+              return _sidePanel(
+                leading: const Icon(Icons.notifications_rounded, color: kInk, size: 30),
+                title: 'Notificações',
+                below: Text(n == 0 ? 'Nenhuma nova' : (n == 1 ? '1 nova' : '$n novas'), style: _t(14, color: kInkSoft)),
+                trailing: n == 0
+                    ? null
+                    : Container(width: 16, height: 16, decoration: const BoxDecoration(color: kAccent, shape: BoxShape.circle)),
+                onTap: () => _push(const NoticesScreen()),
+              );
+            },
           ),
           const SizedBox(height: 8),
           _sidePanel(
