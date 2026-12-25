@@ -1,12 +1,12 @@
 [
   {
+    "id": "natal-2026",
+    "titulo": "Feliz Natal! 🎄",
+    "mensagem": "O Lunar deseja boas festas e bons jogos."
+  },
+  {
     "id": "Bem Vindo Cidadão",
     "titulo": "Teste do Lunar",
     "mensagem": "Se você está lendo isso, funcionou!"
-  },
-  {
-    "id": "2026-12-25-avisos",
-    "titulo": "Notificações ativadas",
-    "mensagem": "Agora os avisos do Lunar aparecem aqui."
   }
 ]
