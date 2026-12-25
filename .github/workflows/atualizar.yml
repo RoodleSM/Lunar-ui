@@ -1,0 +1,103 @@
+name: Atualizar app
+
+# A cada push na main: se só mudou Dart ou imagens, envia uma atualização remota (patch).
+# Se mudou a parte nativa (Kotlin, ícones, pubspec), gera um APK novo na Release.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      novo_apk:
+        description: Forçar um APK novo
+        type: boolean
+        default: false
+
+concurrency:
+  group: atualizar-app
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FLUTTER_VERSION: 3.50.4
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      STEAMGRIDDB_KEY: ${{ secrets.STEAMGRIDDB_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Conferir a configuração
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          [ -f shorebird.yaml ] || { echo "::error::Rode antes o workflow Configurar Shorebird."; exit 1; }
+          [ -n "$SHOREBIRD_TOKEN" ] || { echo "::error::Falta o secret SHOREBIRD_TOKEN."; exit 1; }
+          [ -n "$ANDROID_KEYSTORE" ] || { echo "::error::Falta o secret ANDROID_KEYSTORE."; exit 1; }
+          # chave fixa: sem ela cada APK sai com uma assinatura e não instala por cima
+          mkdir -p "$HOME/.android"
+          echo "$ANDROID_KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android
+
+      - name: Decidir entre patch e APK novo
+        env:
+          FORCAR: ${{ inputs.novo_apk }}
+        run: |
+          HASH=$( { git ls-files -s android_overlay tool pubspec.yaml shorebird.yaml; echo "$FLUTTER_VERSION"; } | sha256sum | cut -c1-12)
+          BASE=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate -q '.[].tag_name' | grep "^sb-$HASH-" | sort -t- -k3 -n | tail -1 || true)
+          VERSAO=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          if [ -n "$BASE" ] && [ "$FORCAR" != "true" ]; then
+            echo "MODO=patch" >> "$GITHUB_ENV"
+            NUM=${BASE##*-}
+          else
+            echo "MODO=release" >> "$GITHUB_ENV"
+            NUM=$((GITHUB_RUN_NUMBER + 100))
+          fi
+          echo "NUM=$NUM" >> "$GITHUB_ENV"
+          echo "TAG=sb-$HASH-$NUM" >> "$GITHUB_ENV"
+          echo "VERSAO=$VERSAO+$NUM" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Gerar o projeto Android
+        run: |
+          sed -i "s/^version: .*/version: $VERSAO/" pubspec.yaml
+          flutter create --org com.ryzen --project-name ryzengx --platforms android .
+          python3 tool/apply_android.py
+          flutter pub get
+          mkdir -p ~/.gradle
+          printf '%s\n' systemProp.org.gradle.internal.repository.max.tentatives=6 \
+            systemProp.org.gradle.internal.repository.initial.backoff=3000 >> ~/.gradle/gradle.properties
+
+      - name: Enviar atualização remota
+        if: env.MODO == 'patch'
+        run: |
+          shorebird patch android --release-version="$VERSAO" --track=stable \
+            -- --dart-define="STEAMGRIDDB_KEY=$STEAMGRIDDB_KEY"
+          echo "### Atualização enviada para a versão $VERSAO. Feche e abra o app duas vezes." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gerar APK novo
+        if: env.MODO == 'release'
+        run: |
+          shorebird release android --artifact=apk --flutter-version="$FLUTTER_VERSION" \
+            -- --dart-define="STEAMGRIDDB_KEY=$STEAMGRIDDB_KEY"
+          APK=$(find build/app/outputs -name '*release*.apk' | head -1)
+          cp "$APK" Lunar.apk
+          gh release create "$TAG" Lunar.apk --target "$GITHUB_SHA" --latest \
+            --title "Lunar $VERSAO (APK para instalar)" --notes "Instale este APK. As próximas mudanças em Dart chegam sozinhas."
+          echo "### APK novo: instale o Lunar.apk da Release $TAG" >> "$GITHUB_STEP_SUMMARY"

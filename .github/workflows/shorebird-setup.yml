@@ -1,0 +1,45 @@
+name: Configurar Shorebird (uma vez)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Conferir se já foi configurado
+        run: |
+          if [ -f shorebird.yaml ]; then echo "shorebird.yaml já existe, nada a fazer."; exit 1; fi
+          if [ -z "$SHOREBIRD_TOKEN" ]; then echo "::error::Falta o secret SHOREBIRD_TOKEN."; exit 1; fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+      - uses: shorebirdtech/setup-shorebird@v1
+      - name: Criar o app no Shorebird
+        run: |
+          flutter create --org com.ryzen --project-name ryzengx --platforms android .
+          python3 tool/apply_android.py
+          flutter pub get
+          shorebird init
+      - name: Salvar shorebird.yaml no repositório
+        run: |
+          test -f shorebird.yaml
+          cp shorebird.yaml pubspec.yaml /tmp/
+          git reset -q --hard
+          cp /tmp/shorebird.yaml /tmp/pubspec.yaml .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shorebird.yaml pubspec.yaml
+          git commit -m "Configura o Shorebird"
+          git push
