@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
 
 /** Motor de streaming GeForce NOW: login, sessão no CloudMatch, WebRTC e entrada. */
 class GfnEngine(private val app: Context, private val emit: (String, JSONObject) -> Unit) {
-    val auth = GfnAuth(app)
+    val auth = GfnAuth.get(app)
     private val cm = GfnCloudMatch(auth)
     private val accounts = GfnAccounts(auth)
     private val regions = GfnRegions(auth)

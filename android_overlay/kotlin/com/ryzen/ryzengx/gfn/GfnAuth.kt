@@ -73,6 +73,16 @@ class GfnAuth(ctx: Context) {
     var session: AuthSession? = null
         private set
 
+    companion object {
+        private var shared: GfnAuth? = null
+
+        /** Uma só instância por processo: duas renovando juntas invalidariam o token uma da outra. */
+        @Synchronized
+        fun get(ctx: Context): GfnAuth = shared ?: GfnAuth(ctx).also { shared = it }
+
+        private const val RENEW_EVERY = 5L * 60 * 60 * 1000
+    }
+
     val deviceId: String
         get() {
             var id = prefs.getString("deviceId", null)
@@ -250,9 +260,31 @@ class GfnAuth(ctx: Context) {
     fun ensureFresh(force: Boolean = false): AuthSession {
         val s = session ?: throw GfnException("auth", "Entre na sua conta NVIDIA.")
         if (!force && s.expiresAt - GfnConst.nowMs() > 10 * 60_000) return s
+        val result = renew(s)
+        if (result == Renew.OK) return s
+        val valid = s.expiresAt > GfnConst.nowMs()
+        if (result == Renew.NOTHING && valid) return s
+        if (valid && (!force || result == Renew.NETWORK)) return s // ainda vale; segue com o token atual
+        if (result == Renew.NETWORK) throw GfnException("network", "Sem conexão com a NVIDIA. Tente de novo.")
+        logout() // não há como renovar: volta para a tela de login, sem precisar apagar os dados do app
+        throw GfnException("auth", "O login da NVIDIA expirou. Entre de novo.")
+    }
+
+    /** Renovação preventiva (app aberto ou em segundo plano). Nunca desconecta a conta. */
+    @Synchronized
+    fun keepAlive() {
+        val s = session ?: return
+        if (GfnConst.nowMs() - prefs.getLong("renewedAt", 0L) < RENEW_EVERY) return
+        renew(s)
+    }
+
+    private enum class Renew { OK, NETWORK, REJECTED, NOTHING }
+
+    private fun renew(s: AuthSession): Renew {
         var definitive = true
         val tries = ArrayList<FormBody>()
-        if (s.clientToken != null && s.clientTokenExpiresAt > GfnConst.nowMs()) {
+        // tenta mesmo que pareça vencido: quem decide é o servidor, o prazo guardado pode estar errado
+        if (s.clientToken != null) {
             tries.add(
                 FormBody.Builder().add("grant_type", "urn:ietf:params:oauth:grant-type:client_token")
                     .add("client_token", s.clientToken!!).add("client_id", GfnConst.CLIENT_ID).add("sub", s.userId).build(),
@@ -264,7 +296,7 @@ class GfnAuth(ctx: Context) {
                     .add("client_id", GfnConst.CLIENT_ID).build(),
             )
         }
-        if (force && tries.isEmpty()) return s // nada para renovar: segue com o token atual
+        if (tries.isEmpty()) return Renew.NOTHING
         for (form in tries) {
             try {
                 val req = Request.Builder().url(GfnConst.URL_TOKEN).post(form)
@@ -279,17 +311,17 @@ class GfnAuth(ctx: Context) {
                         o.optString("id_token").takeIf { it.isNotEmpty() }?.let { s.idToken = it }
                         s.expiresAt = GfnConst.nowMs() + o.optLong("expires_in", 3600) * 1000
                         o.optString("client_token").takeIf { it.isNotEmpty() }?.let { s.clientToken = it }
+                        s.clientTokenExpiresAt = 0L // pede um client token novo, para o prazo recomeçar
                         try { ensureClientToken(s) } catch (_: Throwable) {}
                         save()
-                        return s
+                        prefs.edit().putLong("renewedAt", GfnConst.nowMs()).apply()
+                        return Renew.OK
                     }
                     if (r.code >= 500 || r.code == 429) definitive = false
                 }
             } catch (_: java.io.IOException) { definitive = false }
         }
-        if (s.expiresAt > GfnConst.nowMs() && !definitive) return s // ainda vale; só a renovação falhou por rede
-        if (definitive && tries.isNotEmpty()) { logout() }
-        throw GfnException("auth", "O login da NVIDIA expirou. Entre de novo.")
+        return if (definitive) Renew.REJECTED else Renew.NETWORK
     }
 }
 
