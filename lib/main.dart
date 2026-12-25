@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'data/notices.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_gate.dart';
+import 'screens/notices_screen.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'ui/notice_toast.dart';
 import 'widgets/pad_nav.dart';
 
 Future<void> main() async {
@@ -64,6 +66,15 @@ class LunarApp extends StatelessWidget {
         shortcuts: padShortcuts(), // setas movem o foco, Enter/A confirma, Esc/B volta
         actions: padActions(),
         theme: lunarTheme(),
+        // Card de notificação por cima de qualquer tela.
+        builder: (context, child) => Stack(children: [
+          child!,
+          Positioned.fill(
+            child: NoticeToast(
+              onOpen: () => padNavKey.currentState?.push(MaterialPageRoute(builder: (_) => const NoticesScreen())),
+            ),
+          ),
+        ]),
         // Pede o login da NVIDIA ao abrir o app, para os jogos não pedirem depois.
         home: state.loggedIn ? HomeScreen(state: state) : LoginGate(state: state),
       ),

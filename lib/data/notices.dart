@@ -32,6 +32,7 @@ class Notices extends ChangeNotifier {
   bool showUpdates = true;
   bool showCustom = true;
   Set<String> _read = {};
+  Set<String> _popped = {}; // já apareceram no card do canto
   List<Notice> _custom = [];
   Notice? _patch;
   Notice? _apk;
@@ -51,6 +52,7 @@ class Notices extends ChangeNotifier {
     try {
       final p = _p = await SharedPreferences.getInstance();
       _read = (p.getStringList('notices_read') ?? const <String>[]).toSet();
+      _popped = (p.getStringList('notices_popped') ?? const <String>[]).toSet();
       showUpdates = p.getBool('notices_updates') ?? true;
       showCustom = p.getBool('notices_custom') ?? true;
       _custom = _parse(p.getString('notices_cache') ?? '[]');
@@ -135,6 +137,17 @@ class Notices extends ChangeNotifier {
               url: '${r['html_url']}', update: true)
           : null;
     } catch (_) {}
+  }
+
+  /// Próxima notificação nova para mostrar no canto da tela (cada uma aparece uma única vez).
+  Notice? takePopup() {
+    if (inGame) return null;
+    for (final n in items) {
+      if (n.id == 'patch-baixando' || isRead(n) || !_popped.add(n.id)) continue;
+      _p?.setStringList('notices_popped', _popped.toList());
+      return n;
+    }
+    return null;
   }
 
   void markRead(Iterable<Notice> list) {
