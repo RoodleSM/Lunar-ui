@@ -288,7 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _choice(context, 'Dir.', state.landscapeMode == 2, () => state.setLandscapeMode(2)),
           ]), icon: Icons.screen_rotation_rounded, sub: 'Lado da horizontal ao abrir jogos.'),
           _row('Contas de jogos', _choice(context, 'Abrir', false, () {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen()));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountsScreen(onChanged: state.accountsChanged)));
           }), icon: Icons.sports_esports_outlined, sub: 'Conecte Steam e Epic Games para jogos que exigem login.'),
           _row(
             state.userName.isEmpty ? 'Conta NVIDIA' : 'Conta NVIDIA - ${state.userName}',

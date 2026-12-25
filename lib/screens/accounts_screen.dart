@@ -8,7 +8,8 @@ import '../ui/widgets.dart';
 /// Conecta contas de lojas (Steam, Epic Games) ao GeForce NOW, para não precisar entrar nelas
 /// dentro de cada jogo. A loja abre no navegador e volta sozinha para o app.
 class AccountsScreen extends StatefulWidget {
-  const AccountsScreen({super.key});
+  final VoidCallback? onChanged; // conectou, sincronizou ou desconectou
+  const AccountsScreen({super.key, this.onChanged});
   @override
   State<AccountsScreen> createState() => _AccountsScreenState();
 }
@@ -115,6 +116,7 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
       if (st == 'complete') {
         _timer?.cancel();
         _timer = null;
+        widget.onChanged?.call();
         await _load();
         if (mounted) {
           setState(() {
@@ -148,6 +150,7 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
     });
     try {
       await Gfn.accountSync(p);
+      widget.onChanged?.call();
       await Future.delayed(const Duration(seconds: 2));
       await _load();
       if (mounted) {
@@ -175,6 +178,7 @@ class _AccountsScreenState extends State<AccountsScreen> with WidgetsBindingObse
     });
     try {
       await Gfn.accountUnlink(p);
+      widget.onChanged?.call();
       await _load();
       if (mounted) {
         setState(() {

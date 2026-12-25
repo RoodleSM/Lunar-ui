@@ -11,6 +11,7 @@ import '../ui/art.dart';
 import '../ui/avatar.dart';
 import '../ui/motion.dart';
 import '../ui/widgets.dart';
+import 'accounts_screen.dart';
 import 'details.dart';
 import 'library_screen.dart';
 import 'notices_screen.dart';
@@ -70,10 +71,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _settings([int page = 0]) => _push(SettingsScreen(state: _s, initialPage: page));
 
-  void _play() => openCloud(context, _s, _s.quickPlay);
+  void _accounts() => _push(AccountsScreen(onChanged: _s.accountsChanged));
+
+  /// Toque no card que aparece no lugar dos jogos (e no "Jogar agora" sem jogos).
+  void _fixLibrary() {
+    switch (_s.libraryStatus) {
+      case LibraryStatus.noAccount:
+        _accounts();
+      case LibraryStatus.error:
+        _s.refreshCatalog(force: true);
+      case LibraryStatus.empty:
+        showLunarMenu(context, 'Biblioteca vazia', [
+          (Icons.lock_open_rounded, 'Steam: em Privacidade, deixe "Detalhes dos jogos" como Público e depois toque em Sincronizar', null),
+          (Icons.link_rounded, 'Abrir contas de jogos', _accounts),
+          (Icons.refresh_rounded, 'Tentar de novo', () => _s.refreshCatalog(force: true)),
+        ]);
+      case LibraryStatus.loading:
+      case LibraryStatus.ready:
+        break;
+    }
+  }
+
+  void _play() {
+    final g = _s.quickPlay;
+    g == null ? _fixLibrary() : openCloud(context, _s, g);
+  }
 
   void _more() {
     final g = _s.quickPlay;
+    if (g == null) {
+      showLunarMenu(context, 'Lunar', [
+        (Icons.link_rounded, 'Contas de jogos', _accounts),
+        (Icons.shopping_bag_outlined, 'Abrir a Lunar Store', () => _library(store: true)),
+      ]);
+      return;
+    }
     showLunarMenu(context, g.title, [
       (Icons.info_outline_rounded, 'Detalhes do jogo', () => showDetails(context, _s, g)),
       (
@@ -195,9 +227,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Card grande da fileira de cima. O selecionado cresce e ganha o brilho branco.
   Widget _bigCard(int i, String label, Widget child, VoidCallback onTap,
-      {bool small = false, VoidCallback? onLongPress}) {
+      {bool small = false, double? width, VoidCallback? onLongPress}) {
     final on = _sel == i;
-    final w = on ? 184.0 : (small ? 124.0 : 150.0);
+    final w = width ?? (on ? 184.0 : (small ? 124.0 : 150.0));
     final h = on ? 184.0 : (small ? 126.0 : 150.0); // jogos: card quadrado
     return Padding(
       padding: const EdgeInsets.only(right: 16),
@@ -279,6 +311,41 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
+  Widget _stateCard() {
+    final (IconData icon, String title, String text) = switch (_s.libraryStatus) {
+      LibraryStatus.noAccount => (Icons.link_rounded, 'Nenhuma conta conectada', 'Toque para conectar Steam ou Epic'),
+      LibraryStatus.empty => (Icons.videogame_asset_off_outlined, 'Biblioteca vazia', 'Toque para ver como resolver'),
+      LibraryStatus.error => (Icons.cloud_off_rounded, 'Não foi possível carregar', 'Toque para tentar de novo'),
+      _ => (Icons.hourglass_empty_rounded, 'Carregando seus jogos…', 'Aguarde um instante'),
+    };
+    return _bigCard(
+      1,
+      title,
+      width: 480,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: Row(children: [
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: _s.libraryStatus == LibraryStatus.loading
+                ? const CircularProgressIndicator(color: kAccent)
+                : Icon(icon, color: kInk, size: 48),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, style: _t(22, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(text, maxLines: 2, style: _t(17, color: kInkSoft)),
+            ]),
+          ),
+        ]),
+      ),
+      _fixLibrary,
+    );
+  }
+
   List<Widget> _games() {
     final games = _s.homeGames;
     final store = _s.storeShowcase(_storeTurn);
@@ -293,6 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
         height: 184,
         child: Row(children: [
           _bigCard(0, 'Início', const Padding(padding: EdgeInsets.all(34), child: LunarLogo()), () {}),
+          if (games.isEmpty) _stateCard(),
           for (var i = 0; i < games.length; i++)
             _bigCard(i + 1, games[i].title, SquareArt(games[i]), () => showDetails(context, _s, games[i]),
                 onLongPress: () => _s.toggleFav(games[i])),
