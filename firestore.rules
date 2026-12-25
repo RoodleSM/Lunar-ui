@@ -14,6 +14,8 @@ service cloud.firestore {
         allow create: if request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
+          && (!('img' in request.resource.data)
+              || (request.resource.data.img is string && request.resource.data.img.size() <= 700000))
           && ((dono(uid) && request.resource.data.from == 'user')
               || (atendente() && request.resource.data.from == 'agent'));
       }
