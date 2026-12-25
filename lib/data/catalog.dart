@@ -77,7 +77,7 @@ class Catalog {
       if (id.isEmpty || title.isEmpty) continue;
       out[id] = CloudItem(title, (e['cover'] ?? '').toString(), id, _genre(e['genres']), '', (e['banner'] ?? '').toString());
     }
-    return out.values.toList()..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return out.values.toList(); // mantém a ordem da NVIDIA: jogados recentemente primeiro
   }
 
   /// Só os jogos gratuitos do GeForce NOW (Loja).
