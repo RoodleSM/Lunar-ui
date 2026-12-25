@@ -13,7 +13,9 @@ void openCloud(BuildContext context, AppState s, CloudItem g) {
         .showSnackBar(const SnackBar(content: Text('O catálogo ainda está carregando. Tente em instantes.')));
     return;
   }
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => GfnPlayer(item: g, state: s)));
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => GfnPlayer(item: g, state: s)))
+      .then((_) => s.checkSession()); // se o login caiu ao abrir o jogo, vai para a tela de entrada
 }
 
 void showDetails(BuildContext context, AppState s, CloudItem g) {

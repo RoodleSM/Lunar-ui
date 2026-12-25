@@ -106,6 +106,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             : [
                 for (var i = 0; i < kChips.length; i++)
                   LunarButton(label: kChips[i], primary: s.chip == i, onTap: () => s.setChip(i)),
+                LunarButton(label: 'Atualizar', icon: Icons.refresh_rounded, onTap: () => s.refreshCatalog(force: true)),
               ];
         return LunarPage(
           title: widget.store ? 'Lunar Store' : 'Biblioteca',
@@ -134,7 +135,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               ? 'Carregando…'
                               : widget.store
                                   ? 'Nada encontrado.'
-                                  : (s.libraryError ?? 'Os jogos que você abrir e os favoritos aparecem aqui.'),
+                                  : (s.libraryError ?? 'Nenhum jogo nas contas conectadas.'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: kInkSoft),
                         ),
