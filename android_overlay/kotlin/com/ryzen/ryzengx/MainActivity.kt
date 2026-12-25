@@ -25,6 +25,7 @@ import android.view.ViewGroup
 import com.ryzen.ryzengx.gfn.GfnAccounts
 import com.ryzen.ryzengx.gfn.GfnEngine
 import com.ryzen.ryzengx.gfn.GfnException
+import com.ryzen.ryzengx.gfn.GfnKeepAlive
 import com.ryzen.ryzengx.gfn.GfnHolder
 import com.ryzen.ryzengx.gfn.GfnInput
 import com.ryzen.ryzengx.gfn.GfnLibrary
@@ -91,9 +92,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
             when (call.method) {
-                "authState" -> {
+                "authState" -> async {
+                    // confere de verdade: se o login venceu, renova ou volta para a tela de entrada
+                    try { if (engine.auth.session != null) engine.auth.ensureFresh() } catch (_: GfnException) {}
+                    GfnKeepAlive.schedule(applicationContext)
+                    Thread { try { engine.auth.keepAlive() } catch (_: Throwable) {} }.start()
                     val s = engine.auth.session
-                    result.success(JSONObject().put("loggedIn", s != null).put("name", s?.displayName ?: "").put("email", s?.email ?: "").toString())
+                    JSONObject().put("loggedIn", s != null).put("name", s?.displayName ?: "").put("email", s?.email ?: "").toString()
                 }
                 "loginStart" -> async {
                     val c = engine.auth.loginStart()
