@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/avatar.dart';
+import '../ui/widgets.dart';
 
 /// Conecta ao Firebase só quando o suporte é aberto e devolve o id deste aparelho.
 Future<String> _entrar() async {
@@ -27,10 +28,10 @@ Future<String> _entrar() async {
   return user.uid;
 }
 
-const _blue = Color(0xff0066ff);
+const _blue = kAccent;
 typedef _Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
 BoxDecoration _box() => BoxDecoration(
-    color: const Color(0xee050b18), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xff14305f)));
+    color: kCard.withAlpha(225), borderRadius: BorderRadius.circular(20), border: Border.all(color: kRim));
 
 String _ago(Object? at) {
   if (at is! Timestamp) return 'Agora mesmo';
@@ -39,23 +40,6 @@ String _ago(Object? at) {
   if (d.inHours < 1) return 'Há ${d.inMinutes} min';
   if (d.inDays < 1) return 'Há ${d.inHours} h';
   return 'Há ${d.inDays} d';
-}
-
-class _Stripes extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    c.drawColor(const Color(0xff01030a), BlendMode.src);
-    final p = Paint()
-      ..color = const Color(0x33004cff)
-      ..strokeWidth = 38;
-    for (final x in [0.0, s.width * .78, s.width]) {
-      c.drawLine(Offset(x + 90, -20), Offset(x - 150, 220), p);
-      c.drawLine(Offset(x + 90, s.height * .45), Offset(x - 250, s.height + 40), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Stripes old) => false;
 }
 
 class CommunityScreen extends StatefulWidget {
@@ -412,7 +396,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           return Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
-              backgroundColor: const Color(0xff01030a),
+              backgroundColor: kBg,
               title: _query != null
                   ? TextField(
                       autofocus: true,
@@ -433,9 +417,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
             floatingActionButton: own && uid != null
                 ? FloatingActionButton(backgroundColor: _blue, shape: const CircleBorder(), onPressed: _pick, child: const Icon(Icons.image_rounded, color: kInk))
                 : null,
-            body: CustomPaint(
-              painter: _Stripes(),
-              child: login.hasError
+            body: Stack(fit: StackFit.expand, children: [
+              const LunarWallpaper(dim: .35),
+              login.hasError
                   ? const Center(child: Text('Sem conexão. Volte e abra de novo.'))
                   : uid == null
                       ? const Center(child: CircularProgressIndicator())
@@ -472,7 +456,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             },
                           ),
                         ),
-            ),
+            ]),
           );
         },
       );

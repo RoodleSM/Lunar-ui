@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../ui/widgets.dart';
 
 /// Conecta ao Firebase só quando o suporte é aberto e devolve o id deste aparelho.
 Future<String> _entrar() async {
@@ -118,7 +119,9 @@ class _SupportScreenState extends State<SupportScreen> {
                 tooltip: 'Fechar', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
           ],
         ),
-        body: SafeArea(
+        body: Stack(fit: StackFit.expand, children: [
+          const LunarWallpaper(dim: .55),
+          SafeArea(
           left: false,
           child: FutureBuilder<String>(
             future: _uid,
@@ -156,7 +159,8 @@ class _SupportScreenState extends State<SupportScreen> {
                               margin: const EdgeInsets.symmetric(vertical: 4),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
-                                color: me ? kAccent : kCard,
+                                color: me ? kAccent : kCard.withAlpha(235),
+                                border: Border.all(color: kRim),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: m['img'] == null
@@ -189,5 +193,6 @@ class _SupportScreenState extends State<SupportScreen> {
             },
           ),
         ),
+        ]),
       );
 }
