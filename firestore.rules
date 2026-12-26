@@ -21,6 +21,11 @@ service cloud.firestore {
       }
     }
 
+    match /config/{id} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     match /users/{uid} {
       allow read: if request.auth != null;
       allow write: if dono(uid);
