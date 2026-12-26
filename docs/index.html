@@ -23,7 +23,7 @@ h1{margin:0 0 6px;font-size:32px}header p,#st{margin:0;color:#aab4d4}
 .h{display:flex;justify-content:space-between;font-weight:700}.h time{font-weight:400;font-size:13px;color:#aab4d4}
 .m{margin:8px 0 24px;padding:16px 18px;border-radius:12px;background:#0e1a42;border:1px solid #1c2c61;white-space:pre-wrap;overflow-wrap:anywhere}
 form{display:flex;gap:18px;padding:18px 20px;border:1px solid #13235a;border-radius:16px}
-.m img{max-width:min(100%,360px);display:block;border-radius:8px}
+.m img{max-width:min(100%,180px);max-height:160px;cursor:pointer;display:block;border-radius:8px}
 .blue{background:#0a3fb8;font-weight:700;padding:14px 30px}
 [hidden]{display:none!important}
 @media(max-width:700px){body{flex-direction:column;padding:8px}aside{width:auto;max-width:none;max-height:35%;padding:8px}aside img,aside h2,header .ico{display:none}header{padding:8px}h1{font-size:22px}#chat{padding:10px}}
@@ -47,7 +47,7 @@ function open(id,name){cur=id;off&&off();$('who').textContent='Conversando com '
   s.forEach(d=>{const m=d.data({serverTimestamps:'estimate'}),h=el('div','h');
    h.append(el('span','',m.from==='agent'?'Suporte':name),el('time','',m.at.toDate().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));
    const box=el('div','m',m.img?'':m.text);
-   if(m.img){const i=new Image();i.src='data:image/jpeg;base64,'+m.img;i.alt='Foto';box.append(i)}
+   if(m.img){const i=new Image();i.src='data:image/jpeg;base64,'+m.img;i.alt='Foto';i.onclick=()=>{const big=i.style.maxWidth==='100%';i.style.maxWidth=big?'':'100%';i.style.maxHeight=big?'':'none'};box.append(i)}
    $('chat').append(h,box)});
   $('chat').scrollTop=1e9})}
 onAuthStateChanged(auth,u=>{if(!u)return;$('login').hidden=true;$('cfg').hidden=false;
