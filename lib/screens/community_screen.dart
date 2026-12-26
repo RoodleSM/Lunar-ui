@@ -11,6 +11,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui/avatar.dart';
 import '../ui/widgets.dart';
+import 'friends_screen.dart';
 
 
 const _blue = kAccent;
@@ -328,6 +329,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             Text('${user?['name'] ?? 'Jogador'}', style: const TextStyle(color: kInk, fontSize: 22, fontWeight: FontWeight.w700)),
             if ('${user?['bio'] ?? ''}'.isNotEmpty) Text('${user!['bio']}'),
             Text('${docs.length} publicações', style: const TextStyle(color: kInkSoft)),
+            if (widget.profile != uid)
+              FriendButton(me: uid, other: widget.profile!, name: '${user?['name'] ?? 'Jogador'}'),
           ]),
         )
       else ...[

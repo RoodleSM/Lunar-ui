@@ -13,6 +13,7 @@ import '../ui/motion.dart';
 import '../ui/widgets.dart';
 import 'accounts_screen.dart';
 import 'community_screen.dart';
+import 'friends_screen.dart';
 import 'details.dart';
 import 'library_screen.dart';
 import 'notices_screen.dart';
@@ -454,19 +455,20 @@ class _HomeScreenState extends State<HomeScreen> {
         right: 50,
         bottom: 46,
         child: Appear(delay: 500, child: Column(children: [
-          _sidePanel(
-            leading: Container(width: 16, height: 16, decoration: const BoxDecoration(color: kOnline, shape: BoxShape.circle)),
-            title: 'Amigos online',
-            below: Text('${sampleFriends.length} online', style: _t(14, color: kInkSoft)),
-            trailing: Row(children: [
-              for (final f in sampleFriends)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: CircleAvatar(radius: 19, backgroundColor: const Color(0xff2b2f40), child: Text(f[0], style: _t(16))),
-                ),
-            ]),
-            onTap: () => showLunarMenu(context, 'Amigos online (exemplo)',
-                [for (final f in sampleFriends) (Icons.person_rounded, f, null)]),
+          FriendsCard(
+            builder: (subtitle, names, open) => _sidePanel(
+              leading: Container(width: 16, height: 16, decoration: const BoxDecoration(color: kOnline, shape: BoxShape.circle)),
+              title: 'Amigos online',
+              below: Text(subtitle, style: _t(14, color: kInkSoft)),
+              trailing: Row(children: [
+                for (final f in names)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: CircleAvatar(radius: 19, backgroundColor: const Color(0xff2b2f40), child: Text(f.characters.take(1).toString(), style: _t(16))),
+                  ),
+              ]),
+              onTap: open,
+            ),
           ),
           const SizedBox(height: 8),
           ListenableBuilder(
