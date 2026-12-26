@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -40,6 +41,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   final _focus = FocusNode();
   final _images = <String, Uint8List>{};
   String? _img, _query;
+  List<_Doc> _featured = [];
+  StreamSubscription<Object?>? _ownerSub, _featuredSub;
   bool _busy = false;
   late final Future<String> _uid = _start();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _posts, _users;
@@ -63,6 +66,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
             : posts.where('uid', isEqualTo: widget.profile).limit(50))
         .snapshots();
     _users = db.collection('users').limit(200).snapshots();
+    _ownerSub = db.collection('config').doc('destaques').snapshots().listen((c) {
+      _featuredSub?.cancel();
+      final owner = c.data()?['uid'] as String?;
+      if (owner == null) {
+        if (mounted) setState(() => _featured = []);
+        return;
+      }
+      _featuredSub = posts.where('uid', isEqualTo: owner).limit(30).snapshots().listen((q) {
+        if (mounted) setState(() => _featured = q.docs);
+      }, onError: (_) {});
+    }, onError: (_) {});
     return uid;
   }
 
@@ -295,8 +309,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void _zoom(String img) => showDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.memory(_bytes(img)))));
 
   Widget _side(String uid, List<_Doc> docs, Map<String, Map<String, dynamic>> users) {
-    final top = docs.where((d) => d.data()['img'] != null).toList()
-      ..sort((a, b) => (b.data()['likes'] as List).length.compareTo((a.data()['likes'] as List).length));
+    // destaques: só as fotos da conta definida em config/destaques, das mais novas para as antigas
+    int when(_Doc d) => (d.data()['at'] as Timestamp?)?.millisecondsSinceEpoch ?? 1 << 52;
+    final top = _featured.where((d) => d.data()['img'] != null).toList()..sort((a, b) => when(b).compareTo(when(a)));
     Widget thumb(_Doc d) => GestureDetector(
           onTap: () => _zoom(d.data()['img'] as String),
           child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(_bytes(d.data()['img'] as String), fit: BoxFit.cover)),
@@ -352,7 +367,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
             ]),
             if (top.isEmpty)
-              const Text('As fotos mais curtidas aparecem aqui.')
+              const Text('Nenhum destaque ainda.')
             else
               Row(children: [
                 for (var i = 0; i < 4; i++)
@@ -366,6 +381,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   @override
   void dispose() {
+    _ownerSub?.cancel();
+    _featuredSub?.cancel();
     _text.dispose();
     _focus.dispose();
     super.dispose();
