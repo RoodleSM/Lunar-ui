@@ -3,6 +3,10 @@ name: Atualizar app
 # A cada push na main: se só mudou Dart ou imagens, envia uma atualização remota (patch).
 # Se mudou a parte nativa (Kotlin, ícones, pubspec), gera um APK novo na Release.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "avisos.json"]
+    
   workflow_dispatch:
     inputs:
       novo_apk:
