@@ -98,6 +98,52 @@ class _CommunityScreenState extends State<CommunityScreen> {
     return uid;
   }
 
+  /// Liga o perfil anônimo a um e-mail (mantém o mesmo id e os posts) ou entra num já salvo.
+  Future<void> _account() async {
+    var email = '', pass = '';
+    final enter = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: kCard,
+        scrollable: true,
+        title: const Text('Salvar ou recuperar perfil'),
+        content: Column(children: [
+          TextField(onChanged: (v) => email = v.trim(), keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-mail')),
+          TextField(onChanged: (v) => pass = v, obscureText: true, decoration: const InputDecoration(labelText: 'Senha (mínimo 6)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Recuperar')),
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Salvar este perfil')),
+        ],
+      ),
+    );
+    if (enter == null || !mounted) return;
+    final auth = FirebaseAuth.instance;
+    String message;
+    try {
+      if (enter) {
+        final uid = (await auth.signInWithEmailAndPassword(email: email, password: pass)).user!.uid;
+        final data = (await FirebaseFirestore.instance.collection('users').doc(uid).get()).data();
+        if (data != null) {
+          final s = widget.state;
+          s.saveProfile('${data['name']}', '${data['bio'] ?? ''}', s.status);
+          s.setAvatarColor(data['color'] as int? ?? 0);
+          if (data['photo'] != null) s.setPhoto(base64Decode(data['photo'] as String));
+        }
+        message = 'Perfil recuperado.';
+      } else {
+        await auth.currentUser!.linkWithCredential(EmailAuthProvider.credential(email: email, password: pass));
+        message = 'Perfil salvo. Guarde o e-mail e a senha.';
+      }
+    } on FirebaseAuthException catch (e) {
+      message = 'Não deu certo (${e.code}).';
+    }
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (enter && message == 'Perfil recuperado.') Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     try {
       await action();
@@ -380,6 +426,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     ]),
               actions: [
                 IconButton(icon: Icon(_query == null ? Icons.search_rounded : Icons.close_rounded), onPressed: () => setState(() => _query = _query == null ? '' : null)),
+                if (own && uid != null) IconButton(tooltip: 'Salvar ou recuperar perfil', icon: const Icon(Icons.account_circle_rounded), onPressed: _account),
                 if (own) IconButton(icon: const Icon(Icons.edit_square), onPressed: _focus.requestFocus),
               ],
             ),
