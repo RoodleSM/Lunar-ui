@@ -2,31 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import '../session.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/avatar.dart';
 import '../ui/widgets.dart';
 
-/// Conecta ao Firebase só quando o suporte é aberto e devolve o id deste aparelho.
-Future<String> _entrar() async {
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: 'AIzaSyCFhJAkV1NR2tHzxAYCxz0PWQ3WwMmbsB4',
-        appId: '1:542395764950:android:b2494401dc227fdb503977',
-        messagingSenderId: '542395764950',
-        projectId: 'lunar-suporte',
-      ),
-    );
-  }
-  final auth = FirebaseAuth.instance;
-  final user = auth.currentUser ?? (await auth.signInAnonymously()).user!;
-  return user.uid;
-}
 
 const _blue = kAccent;
 typedef _Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
@@ -63,7 +47,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Uint8List _bytes(String s) => _images.putIfAbsent(s, () => base64Decode(s));
 
   Future<String> _start() async {
-    final uid = await _entrar();
+    final uid = await entrar();
     final db = FirebaseFirestore.instance;
     final s = widget.state;
     final photo = s.photoBytes == null ? null : base64Encode(s.photoBytes!);

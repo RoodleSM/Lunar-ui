@@ -2,28 +2,12 @@ import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../session.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/widgets.dart';
 
-/// Conecta ao Firebase só quando o suporte é aberto e devolve o id deste aparelho.
-Future<String> _entrar() async {
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: 'AIzaSyCFhJAkV1NR2tHzxAYCxz0PWQ3WwMmbsB4',
-        appId: '1:542395764950:android:b2494401dc227fdb503977',
-        messagingSenderId: '542395764950',
-        projectId: 'lunar-suporte',
-      ),
-    );
-  }
-  final auth = FirebaseAuth.instance;
-  final user = auth.currentUser ?? (await auth.signInAnonymously()).user!;
-  return user.uid;
-}
 
 /// Abre o chat numa barra lateral à direita, com metade da largura e a altura toda.
 /// O app continua visível à esquerda; tocar lá, no X ou em voltar fecha o painel.
@@ -61,7 +45,7 @@ class SupportScreen extends StatefulWidget {
 
 class _SupportScreenState extends State<SupportScreen> {
   final _text = TextEditingController();
-  late Future<String> _uid = _entrar();
+  late Future<String> _uid = entrar();
   Stream<QuerySnapshot<Map<String, dynamic>>>? _msgs;
 
   DocumentReference<Map<String, dynamic>> _chat(String uid) =>
@@ -129,7 +113,7 @@ class _SupportScreenState extends State<SupportScreen> {
               if (login.hasError) {
                 return Center(
                   child: FilledButton(
-                    onPressed: () => setState(() => _uid = _entrar()),
+                    onPressed: () => setState(() => _uid = entrar()),
                     child: const Text('Sem conexão. Tentar de novo'),
                   ),
                 );
@@ -165,7 +149,15 @@ class _SupportScreenState extends State<SupportScreen> {
                               ),
                               child: m['img'] == null
                                   ? Text('${m['text']}', style: const TextStyle(color: kInk))
-                                  : Image.memory(base64Decode(m['img'] as String), gaplessPlayback: true),
+                                  : GestureDetector(
+                                      onTap: () => showDialog<void>(
+                                          context: context,
+                                          builder: (_) => Dialog(child: InteractiveViewer(child: Image.memory(base64Decode(m['img'] as String))))),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 160, maxHeight: 130),
+                                        child: Image.memory(base64Decode(m['img'] as String), fit: BoxFit.contain, gaplessPlayback: true),
+                                      ),
+                                    ),
                             ),
                           );
                         },
